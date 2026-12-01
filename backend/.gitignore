@@ -1,0 +1,20 @@
+# 빌드 결과
+target/
+build/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.settings/
+.project
+.classpath
+.factorypath
+.sts4-cache/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# 각자 컴퓨터의 DB 계정
+src/main/resources/application-local.yml

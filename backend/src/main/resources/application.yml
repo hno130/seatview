@@ -1,0 +1,24 @@
+spring:
+  application:
+    name: seatview
+  profiles:
+    # DB 아이디와 비밀번호는 application-local.yml에 둔다 (Git에 올리지 않는다)
+    active: local
+  datasource:
+    url: jdbc:mysql://localhost:3306/seatview?serverTimezone=Asia/Seoul&characterEncoding=UTF-8
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+server:
+  port: 8080
+
+mybatis:
+  # Mapper XML을 둘 위치 (예: src/main/resources/mapper/xxx/XxxMapper.xml)
+  mapper-locations: classpath:mapper/**/*.xml
+  configuration:
+    # held_until 컬럼 → heldUntil 필드
+    map-underscore-to-camel-case: true
+
+logging:
+  level:
+    # MyBatis가 실행하는 SQL을 콘솔에 보여준다
+    com.ssafy.seatview: debug

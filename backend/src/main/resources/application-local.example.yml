@@ -1,0 +1,6 @@
+# 이 파일을 같은 폴더에 application-local.yml 로 복사하고 자기 MySQL 계정을 넣는다.
+# application-local.yml 은 .gitignore 에 있어서 Git에 올라가지 않는다.
+spring:
+  datasource:
+    username: root
+    password: 여기에_비밀번호
