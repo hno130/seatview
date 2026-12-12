@@ -22,3 +22,7 @@ logging:
   level:
     # MyBatis가 실행하는 SQL을 콘솔에 보여준다
     com.ssafy.seatview: debug
+
+app:
+  jwt:
+    validity-minutes: 60
