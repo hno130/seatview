@@ -1,4 +1,4 @@
-package com.ssafy.common.security;
+package com.ssafy.seatview.common.security;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Date;
@@ -12,7 +12,9 @@ import org.springframework.stereotype.Component;
 import com.ssafy.seatview.domain.Member;
 
 import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.ExpiredJwtException;
 import io.jsonwebtoken.Jws;
+import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.JwtParser;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
@@ -35,7 +37,7 @@ public class JWT {
 	
 	public String createAccessToken(Member member) {
 		//role이 없기 때문에 없이 생성하기만 하는걸로
-		 return create("accessToken", accessExpMin, Map.of("email", member.getEmail(), "name", member.getName()));
+		 return create(String.valueOf(member.getMemberId()), accessExpMin, Map.of("email", member.getEmail(), "name", member.getName()));
 	}
 	
 	//jwt 토큰 발행
@@ -49,9 +51,16 @@ public class JWT {
 		return jwt;
 	}
 	
-	//토큰 검증 및 토큰 정보 반환
-	public Claims getClaims(String jwt) {
-		Jws<Claims> jws = jwtParser.parseSignedClaims(jwt);
-		return jws.getPayload();
+	//토큰 검증 및 토큰 정보(memberId) 반환
+	public String getTokenMemberId(String jwt) {
+		try {
+			return jwtParser.parseSignedClaims(jwt).getPayload().getSubject();
+		}catch(ExpiredJwtException e) {
+			System.out.println("만료된 토큰 : " + e.getMessage());
+			return null;
+		}catch(JwtException | IllegalArgumentException e) {
+			System.out.println("잘못된 토큰 : " + e.getMessage());
+			return null;
+		}
 	}
 }
