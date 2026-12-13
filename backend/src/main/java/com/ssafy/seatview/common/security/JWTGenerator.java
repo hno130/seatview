@@ -22,13 +22,13 @@ import lombok.extern.slf4j.Slf4j;
 
 @Component
 @Slf4j
-public class JWT {
+public class JWTGenerator {
 	private final long accessExpMin;
 	private final SecretKey key;
 	private final JwtParser jwtParser;
 	
 	
-	public JWT(@Value("${app.jwt.validity-minute}") long accessExpMin,
+	public JWTGenerator(@Value("${app.jwt.validity-minute}") long accessExpMin,
 			   @Value("${app.jwt.secret}") String secretString) {
 		this.accessExpMin = accessExpMin;
 		this.key = Keys.hmacShaKeyFor(secretString.getBytes(StandardCharsets.UTF_8));
@@ -52,9 +52,9 @@ public class JWT {
 	}
 	
 	//토큰 검증 및 토큰 정보(memberId) 반환
-	public String getTokenMemberId(String jwt) {
+	public Long getTokenMemberId(String jwt) {
 		try {
-			return jwtParser.parseSignedClaims(jwt).getPayload().getSubject();
+			return Long.valueOf(jwtParser.parseSignedClaims(jwt).getPayload().getSubject());
 		}catch(ExpiredJwtException e) {
 			System.out.println("만료된 토큰 : " + e.getMessage());
 			return null;
