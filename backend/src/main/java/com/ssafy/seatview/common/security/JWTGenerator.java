@@ -28,7 +28,7 @@ public class JWTGenerator {
 	private final JwtParser jwtParser;
 	
 	
-	public JWTGenerator(@Value("${app.jwt.validity-minute}") long accessExpMin,
+	public JWTGenerator(@Value("${app.jwt.validity-minutes}") long accessExpMin,
 			   @Value("${app.jwt.secret}") String secretString) {
 		this.accessExpMin = accessExpMin;
 		this.key = Keys.hmacShaKeyFor(secretString.getBytes(StandardCharsets.UTF_8));
