@@ -14,6 +14,8 @@ import com.ssafy.seatview.booking.dto.LoginResponse;
 import com.ssafy.seatview.booking.dto.MemberResponse;
 import com.ssafy.seatview.booking.dto.SignupRequest;
 import com.ssafy.seatview.booking.security.CustomUserDetails;
+import com.ssafy.seatview.common.exception.BusinessException;
+import com.ssafy.seatview.common.exception.ErrorCode;
 import com.ssafy.seatview.common.security.JWTProvider;
 import com.ssafy.seatview.domain.Member;
 
@@ -45,8 +47,7 @@ public class AuthService {
 			UsernamePasswordAuthenticationToken token = UsernamePasswordAuthenticationToken.unauthenticated(loginRequest.getEmail(), loginRequest.getPassword());
 			result = authManager.authenticate(token);
 		}catch(AuthenticationException e){
-			//추후 처리
-			throw e;
+			throw new BusinessException(ErrorCode.LOGIN_FAILED);
 		}
 		
 		Member member = ((CustomUserDetails)result.getPrincipal()).getMember();
@@ -57,8 +58,7 @@ public class AuthService {
 	public LoginResponse signup(SignupRequest signupRequest) {
 		String email = signupRequest.getEmail();
 		if(aDao.findByEmail(email) != null) {
-			//나중에 exception 처리
-			return null;
+			throw new BusinessException(ErrorCode.DUPLICATE_EMAIL);
 		}
 		
 		String name = signupRequest.getName();
