@@ -2,7 +2,9 @@ package com.ssafy.seatview.browse.service;
 
 import java.util.List;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 
 import com.ssafy.seatview.browse.dao.PerformanceMapper;
 import com.ssafy.seatview.domain.Performance;
@@ -17,5 +19,15 @@ public class PerformanceService {
 
     public List<Performance> getPerformances() {
         return performanceMapper.findAll();
+    }
+    
+    public Performance getPerformance(long performanceId) {
+    	Performance performance = performanceMapper.findById(performanceId);
+    	
+    	if(performance == null) {
+    		throw new ResponseStatusException(HttpStatus.NOT_FOUND, "공연이 없습니다.");
+    	}
+    	
+    	return performance;
     }
 }
