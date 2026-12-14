@@ -37,6 +37,8 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 // 오류 응답 경로 
                 .requestMatchers("/error").permitAll()
+                // swagger 관련 설정
+                .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
                 // 민우: 회원가입, 로그인
                 .requestMatchers(HttpMethod.POST, "/api/auth/signup", "/api/auth/login").permitAll()
                 // 현호: 공연·좌석 조회 
