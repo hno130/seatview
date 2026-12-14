@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+  "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ssafy.seatview.browse.dao.ScheduleMapper">
+  <select id="findById" resultType="com.ssafy.seatview.domain.Schedule">
+  	SELECT schedule_id, performance_id, start_at, booking_open_at
+    FROM schedule
+    WHERE performance_id = #{performanceId}
+    ORDER BY start_at
+  </select>
+</mapper>
