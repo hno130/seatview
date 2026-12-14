@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+  "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ssafy.seatview.browse.dao.SeatMapper">
+	<select id="findSeatMap" resultType="com.ssafy.seatview.browse.dto.SeatMapResponse">
+	  SELECT ss.schedule_seat_id, s.seat_id, s.seat_code, s.floor, s.section,
+	         s.row_label, s.seat_number, s.kind,
+	         pg.name AS grade_name, pg.price,
+	         CASE WHEN ss.status = 'HELD' AND ss.held_until &lt; NOW()
+	              THEN 'AVAILABLE' ELSE ss.status END AS status
+	  FROM schedule_seat ss
+	  JOIN seat s         ON s.seat_id   = ss.seat_id
+	  JOIN price_grade pg ON pg.grade_id = ss.grade_id
+	  WHERE ss.schedule_id = #{scheduleId}
+	  ORDER BY s.seat_code
+	</select>
+</mapper>
