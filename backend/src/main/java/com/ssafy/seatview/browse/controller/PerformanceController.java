@@ -3,6 +3,7 @@ package com.ssafy.seatview.browse.controller;
 import java.util.List;
 
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -21,5 +22,10 @@ public class PerformanceController {
     @GetMapping
     public List<Performance> list() {
         return performanceService.getPerformances();
+    }
+    
+    @GetMapping("/{performanceId}")
+    public Performance detail(@PathVariable("performanceId") long performanceId) {
+    	return performanceService.getPerformance(performanceId);
     }
 }

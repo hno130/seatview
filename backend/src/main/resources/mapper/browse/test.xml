@@ -7,4 +7,9 @@
     FROM performance
     ORDER BY performance_id
   </select>
+  <select id="findById" resultType="com.ssafy.seatview.domain.Performance">
+  	SELECT performance_id, venue_id, title, poster_url, description, running_minutes
+    FROM performance
+    WHERE performance_id = #{performanceId}
+  </select>
 </mapper>
