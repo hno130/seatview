@@ -13,11 +13,20 @@ public class BusinessException extends RuntimeException {
     private final List<String> seatCodes;
 
     public BusinessException(ErrorCode errorCode) {
-        this(errorCode, null);
+        this(errorCode, errorCode.getMessage(), null);
     }
-
+    
+    public BusinessException(ErrorCode errorCode, String message) {
+        this(errorCode, message, null);
+    }
+    
     public BusinessException(ErrorCode errorCode, List<String> seatCodes) {
-        super(errorCode.getMessage());
+    	this(errorCode, errorCode.getMessage(), seatCodes);
+    }
+    
+    //위의 세 생성자들이 여기로 옮
+    public BusinessException(ErrorCode errorCode, String message, List<String> seatCodes) {
+        super(message);
         this.errorCode = errorCode;
         this.seatCodes = seatCodes;
     }
