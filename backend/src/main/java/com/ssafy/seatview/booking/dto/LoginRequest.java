@@ -1,8 +1,6 @@
 package com.ssafy.seatview.booking.dto;
 
 import lombok.Data;
-import lombok.Getter;
-import lombok.Setter;
 
 @Data
 public class LoginRequest {

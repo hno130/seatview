@@ -6,4 +6,9 @@
       FROM member
      WHERE email = #{email}
   </select>
+  
+  <insert id="insert" useGeneratedKeys="true" keyProperty="memberId">
+  	INSERT INTO member(email, password_hash, name)
+  	VALUES(#{email}, #{passwordHash}, #{name})
+  </insert>
 </mapper>

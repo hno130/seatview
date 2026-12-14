@@ -8,4 +8,5 @@ import com.ssafy.seatview.domain.Member;
 @Mapper
 public interface AuthDao {
 	Member findByEmail(String email);
+	int insert(Member member);
 }

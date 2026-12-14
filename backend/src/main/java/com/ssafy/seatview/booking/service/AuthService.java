@@ -6,11 +6,13 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.ssafy.seatview.booking.dao.AuthDao;
 import com.ssafy.seatview.booking.dto.LoginRequest;
 import com.ssafy.seatview.booking.dto.LoginResponse;
 import com.ssafy.seatview.booking.dto.MemberResponse;
+import com.ssafy.seatview.booking.dto.SignupRequest;
 import com.ssafy.seatview.booking.security.CustomUserDetails;
 import com.ssafy.seatview.common.security.JWTProvider;
 import com.ssafy.seatview.domain.Member;
@@ -24,6 +26,9 @@ public class AuthService {
 	private final AuthenticationManager authManager;
 	// JWT 토큰 생성 및 검증
 	private final JWTProvider jwtProvider;
+	private final AuthDao aDao;
+	private final PasswordEncoder encoder;
+	
 	
 	/* login 담당 서비스
 	 * 1. UsernamePasswordAuthenticationToken = 로그인 요청 정보(email, password)를 담은 미인증 토큰  
@@ -45,6 +50,27 @@ public class AuthService {
 		}
 		
 		Member member = ((CustomUserDetails)result.getPrincipal()).getMember();
+		return new LoginResponse(jwtProvider.createAccessToken(member), MemberResponse.from(member));
+	}
+	
+	@Transactional
+	public LoginResponse signup(SignupRequest signupRequest) {
+		String email = signupRequest.getEmail();
+		if(aDao.findByEmail(email) != null) {
+			//나중에 exception 처리
+			return null;
+		}
+		
+		String name = signupRequest.getName();
+		String passwordHash = encoder.encode(signupRequest.getPassword());
+		
+		Member member = new Member();
+		member.setEmail(email);
+		member.setPasswordHash(passwordHash);
+		member.setName(name);
+		
+		aDao.insert(member);
+		
 		return new LoginResponse(jwtProvider.createAccessToken(member), MemberResponse.from(member));
 	}
 }
