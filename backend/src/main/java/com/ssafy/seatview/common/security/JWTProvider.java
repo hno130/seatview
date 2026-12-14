@@ -22,13 +22,13 @@ import lombok.extern.slf4j.Slf4j;
 
 @Component
 @Slf4j
-public class JWTGenerator {
+public class JWTProvider {
 	private final long accessExpMin;
 	private final SecretKey key;
 	private final JwtParser jwtParser;
 	
 	
-	public JWTGenerator(@Value("${app.jwt.validity-minutes}") long accessExpMin,
+	public JWTProvider(@Value("${app.jwt.validity-minutes}") long accessExpMin,
 			   @Value("${app.jwt.secret}") String secretString) {
 		this.accessExpMin = accessExpMin;
 		this.key = Keys.hmacShaKeyFor(secretString.getBytes(StandardCharsets.UTF_8));
@@ -51,10 +51,10 @@ public class JWTGenerator {
 		return jwt;
 	}
 	
-	//토큰 검증 및 토큰 정보(memberId) 반환
-	public Long getTokenMemberId(String jwt) {
+	//토큰 검증 및 토큰 정보 반환
+	public Claims getClaims(String jwt) {
 		try {
-			return Long.valueOf(jwtParser.parseSignedClaims(jwt).getPayload().getSubject());
+			return jwtParser.parseSignedClaims(jwt).getPayload();
 		}catch(ExpiredJwtException e) {
 			System.out.println("만료된 토큰 : " + e.getMessage());
 			return null;
@@ -62,5 +62,17 @@ public class JWTGenerator {
 			System.out.println("잘못된 토큰 : " + e.getMessage());
 			return null;
 		}
+	}
+	
+	// JWT 토큰의 memberID 정보 추출
+	// 필터에서 사용하는 파트
+	public Long getMemberId(String jwt) {
+	    Claims claims = getClaims(jwt);
+	    if (claims == null) return null;
+	    try {
+	        return Long.valueOf(claims.getSubject());
+	    } catch (NumberFormatException e) {   // sub가 숫자가 아닌 토큰
+	        return null;
+	    }
 	}
 }

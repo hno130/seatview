@@ -7,13 +7,14 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.ssafy.seatview.booking.dto.LoginRequest;
+import com.ssafy.seatview.booking.dto.LoginResponse;
 import com.ssafy.seatview.booking.service.AuthService;
-import com.ssafy.seatview.common.security.JWTGenerator;
+import com.ssafy.seatview.common.security.JWTProvider;
 
 import lombok.RequiredArgsConstructor;
 
 @RestController
-@RequestMapping("api/auth")
+@RequestMapping("/api/auth")
 @RequiredArgsConstructor
 public class AuthController {
 	
@@ -21,8 +22,8 @@ public class AuthController {
 	
 	@PostMapping("/login")
 	public ResponseEntity<?> login(@RequestBody LoginRequest loginRequest){
-		String jwtToken = aService.login(loginRequest);
-		return ResponseEntity.ok(null);
+		LoginResponse resp = aService.login(loginRequest);
+		return ResponseEntity.ok(resp);
 	}
 }
 

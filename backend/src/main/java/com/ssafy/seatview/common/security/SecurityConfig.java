@@ -4,10 +4,14 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.ProviderManager;
+import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
@@ -20,7 +24,7 @@ import jakarta.servlet.http.HttpServletResponse;
 public class SecurityConfig {
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http, JWTGenerator jwtGenerator) throws Exception {
+    SecurityFilterChain securityFilterChain(HttpSecurity http, JWTProvider jwtGenerator) throws Exception {
         http
             // 세션·폼 로그인을 쓰지 않는 토큰 방식이라 꺼 둔다
             .csrf(AbstractHttpConfigurer::disable)
@@ -31,11 +35,11 @@ public class SecurityConfig {
 
             // 공개 API만 적고, 나머지는 모두 로그인 필요
             .authorizeHttpRequests(auth -> auth
-                // 오류 응답 경로 (안 열면 404·500이 401로 보여서 원인을 찾기 어렵다)
+                // 오류 응답 경로 
                 .requestMatchers("/error").permitAll()
                 // 민우: 회원가입, 로그인
                 .requestMatchers(HttpMethod.POST, "/api/auth/signup", "/api/auth/login").permitAll()
-                // 현호: 공연·좌석 조회 (비회원도 본다)
+                // 현호: 공연·좌석 조회 
                 .requestMatchers(HttpMethod.GET,
                         "/api/performances",
                         "/api/performances/*",
@@ -63,4 +67,13 @@ public class SecurityConfig {
     PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
     }
+    
+    @Bean
+    AuthenticationManager authenticationManager(UserDetailsService userDetailsService,
+                                                PasswordEncoder passwordEncoder) {
+        DaoAuthenticationProvider provider = new DaoAuthenticationProvider(userDetailsService);
+        provider.setPasswordEncoder(passwordEncoder);
+        return new ProviderManager(provider);
+    }
+    
 }

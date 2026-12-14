@@ -29,7 +29,7 @@ public class JWTAuthenticationFilter extends OncePerRequestFilter {
 
     private static final String BEARER_PREFIX = "Bearer ";
 
-    private final JWTGenerator jwtGenerator;
+    private final JWTProvider jwtProvider;
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
@@ -37,12 +37,10 @@ public class JWTAuthenticationFilter extends OncePerRequestFilter {
 
         String token = extractToken(request);
         if (token != null) {
-            Long memberId = jwtGenerator.getTokenMemberId(token);   // 만료·위조면 null
+            Long memberId = jwtProvider.getMemberId(token);   // 만료·위조면 null
             if (memberId != null) {
                 // principal = 회원 번호. 컨트롤러에서 @AuthenticationPrincipal Long memberId로 받는다.
-                Authentication authentication =
-                        UsernamePasswordAuthenticationToken.authenticated(memberId, null, List.of());
-
+                Authentication authentication = UsernamePasswordAuthenticationToken.authenticated(memberId, null, List.of());
                 // 공식 문서 권장 방식: 빈 context를 새로 만들어 넣는다
                 SecurityContext context = SecurityContextHolder.createEmptyContext();
                 context.setAuthentication(authentication);

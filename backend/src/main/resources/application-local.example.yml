@@ -4,3 +4,7 @@ spring:
   datasource:
     username: root
     password: 여기에_비밀번호
+
+app:
+  jwt:
+    secret: "32자 이상 무작위 문자열 (openssl rand -base64 48)"
