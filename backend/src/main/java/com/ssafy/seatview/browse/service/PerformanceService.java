@@ -7,6 +7,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.ssafy.seatview.browse.dao.PerformanceMapper;
+import com.ssafy.seatview.common.exception.BusinessException;
+import com.ssafy.seatview.common.exception.ErrorCode;
 import com.ssafy.seatview.domain.Performance;
 import com.ssafy.seatview.domain.Seat;
 
@@ -25,7 +27,7 @@ public class PerformanceService {
     	Performance performance = performanceMapper.findById(performanceId);
     	
     	if(performance == null) {
-    		throw new ResponseStatusException(HttpStatus.NOT_FOUND, "공연이 없습니다.");
+    		throw new BusinessException(ErrorCode.NOT_FOUND, "공연이 없습니다.");
     	}
     	
     	return performance;
