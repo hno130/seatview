@@ -17,11 +17,16 @@ public class Reservation {
     private Long reservationId;
     private Long memberId;
     private Long scheduleId;
-    /** CONFIRMED, CANCELLED */
+    /** PENDING, CONFIRMED, CANCELLED */
     private String status;
     /** 원 */
     private Integer totalPrice;
+    /** 예약 완료 시간 **/
     private LocalDateTime reservedAt;
+    /** 예약 만료 시간 **/
+    private LocalDateTime expiresAt;
+    /** 결제 완료 시간 **/
+    private LocalDateTime confirmedAt;
     /** 취소하지 않았으면 null */
     private LocalDateTime cancelledAt;
 }
