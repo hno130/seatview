@@ -6,6 +6,6 @@
   	SELECT grade_id, performance_id, name, price
     FROM price_grade
     WHERE performance_id = #{performanceId}
-    ORDER BY price
+    ORDER BY price DESC
   </select>
 </mapper>

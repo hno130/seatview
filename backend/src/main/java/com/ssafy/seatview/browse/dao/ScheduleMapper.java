@@ -5,9 +5,10 @@ import java.util.List;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
-import com.ssafy.seatview.domain.Schedule;
+import com.ssafy.seatview.browse.dto.ScheduleResponse;
 
 @Mapper
 public interface ScheduleMapper {
-	List<Schedule> findById(@Param("performanceId") Long performanceId);
+	/** 공연 번호로 회차 목록 찾기 (남은 좌석 수 포함) */
+	List<ScheduleResponse> findByPerformanceId(@Param("performanceId") Long performanceId);
 }

@@ -5,8 +5,10 @@ import java.util.List;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.ssafy.seatview.browse.dto.SeatCompareResponse;
 import com.ssafy.seatview.browse.dto.SeatMapResponse;
 import com.ssafy.seatview.browse.service.SeatService;
 
@@ -21,5 +23,9 @@ public class SeatController {
 	@GetMapping("/{scheduleId}/seats")
 	public List<SeatMapResponse> seatMap(@PathVariable("scheduleId") Long scheduleId){
 		return seatService.getSeatMap(scheduleId);
+	}
+	@GetMapping("/{scheduleId}/seats/compare")
+	public List<SeatCompareResponse> compare(@PathVariable("scheduleId") Long scheduleId, @RequestParam("seatId") List<Long> seatIds){
+		return seatService.compareSeats(scheduleId, seatIds);
 	}
 }
