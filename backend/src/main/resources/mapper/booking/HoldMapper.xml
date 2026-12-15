@@ -3,7 +3,11 @@
 <mapper namespace="com.ssafy.seatview.booking.dao.HoldDao">
 	
 	<!-- scheduleId 조회 -->
-
+	<select id = "findSchedule" resultType = "com.ssafy.seatview.domain.Schedule">
+		SELECT *
+		FROM schedule
+		WHERE schedule_id = #{scheduleId}
+	</select>
 	
 	<!-- 선점 -->
 	<update id = "hold">
@@ -17,5 +21,18 @@
 		AND	  s.seat_code in 
 		<foreach collection = "seatCodes" item = "code" open = "(" separator="," close=")">#{code}</foreach>
 	</update>
+	
+	<!-- 미선점 좌석 조회 -->
+	<select id = "findUnheld" resultType = "String">
+		SELECT s.seat_code
+		FROM seat s
+		JOIN schedule_seat ss ON s.seat_id = ss.seat_id
+		WHERE s.seat_code in 
+		<foreach collection = "seatCodes" item = "code" open = "(" separator="," close=")">#{code}</foreach>
+		AND ss.schedule_id = #{scheduleId}
+		AND NOT(ss.status = 'HELD'
+				AND ss.held_by = #{memberId}
+				AND ss.held_until = #{heldUntil})
+	</select>
 
 </mapper>

@@ -12,6 +12,7 @@ import com.ssafy.seatview.booking.dto.HoldRequest;
 import com.ssafy.seatview.booking.dto.HoldResponse;
 import com.ssafy.seatview.common.exception.BusinessException;
 import com.ssafy.seatview.common.exception.ErrorCode;
+import com.ssafy.seatview.domain.Schedule;
 
 import lombok.RequiredArgsConstructor;
 
@@ -38,19 +39,30 @@ public class HoldService {
 	 */
 	@Transactional
 	public HoldResponse hold(Long scheduleId, Long memberId, List<String> seatCodes) {
-
 		
 		LocalDateTime now = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS);
 		LocalDateTime expiresAt = now.plusMinutes(5);
+		
+		Schedule schedule = bDao.findSchedule(scheduleId);
+		
+		//예외상황 1, 3, 4
+		if(schedule == null) {
+			throw new BusinessException(ErrorCode.NOT_FOUND, "해당 회차는 존재하지 않습니다.");
+		} else if(now.isBefore(schedule.getBookingOpenAt())) {
+			throw new BusinessException(ErrorCode.BOOKING_NOT_OPEN);
+		} else if(now.isAfter(schedule.getStartAt())){
+			throw new BusinessException(ErrorCode.BOOKING_CLOSED);
+		}
+		
 		
 		int heldCnt = bDao.hold(scheduleId, memberId, seatCodes, expiresAt); 
 		
 		//예외상황 4
 		if(heldCnt != seatCodes.size()) {
-			//아직 구현 X
-			List<String> unheldSeats = bDao.findUnheld(seatCodes);
+			List<String> unheldSeats = bDao.findUnheld(scheduleId, memberId, seatCodes, expiresAt);
 			throw new BusinessException(ErrorCode.SEAT_UNAVAILABLE, unheldSeats);
 		}
-		return new HoldResponse(seatList, expiresAt);
+		
+		return new HoldResponse(seatCodes, expiresAt);
 	}
 }

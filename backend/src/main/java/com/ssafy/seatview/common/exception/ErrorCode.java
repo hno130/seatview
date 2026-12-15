@@ -20,6 +20,7 @@ public enum ErrorCode {
     SEAT_UNAVAILABLE(HttpStatus.CONFLICT, "이미 선점된 좌석"),
     HOLD_EXPIRED(HttpStatus.CONFLICT, "선점 시간 만료"),
     BOOKING_NOT_OPEN(HttpStatus.CONFLICT, "예매 오픈 전"),
+    BOOKING_CLOSED(HttpStatus.CONFLICT, "예매 종료"),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "서버 내부 오류"),
     NOT_IMPLEMENTED(HttpStatus.NOT_IMPLEMENTED, "기능 준비 중");
 
