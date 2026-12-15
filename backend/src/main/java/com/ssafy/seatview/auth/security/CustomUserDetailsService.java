@@ -1,11 +1,11 @@
-package com.ssafy.seatview.booking.security;
+package com.ssafy.seatview.auth.security;
 
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 
-import com.ssafy.seatview.booking.dao.AuthDao;
+import com.ssafy.seatview.auth.dao.AuthDao;
 import com.ssafy.seatview.common.exception.BusinessException;
 import com.ssafy.seatview.common.exception.ErrorCode;
 import com.ssafy.seatview.domain.Member;

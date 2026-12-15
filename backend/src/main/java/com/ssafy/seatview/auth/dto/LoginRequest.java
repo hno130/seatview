@@ -1,4 +1,4 @@
-package com.ssafy.seatview.booking.dto;
+package com.ssafy.seatview.auth.dto;
 
 import org.apache.commons.lang3.builder.ToStringExclude;
 

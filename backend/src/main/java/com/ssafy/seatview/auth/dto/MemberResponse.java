@@ -1,4 +1,4 @@
-package com.ssafy.seatview.booking.dto;
+package com.ssafy.seatview.auth.dto;
 
 import com.ssafy.seatview.domain.Member;
 

@@ -1,4 +1,4 @@
-package com.ssafy.seatview.booking.security;
+package com.ssafy.seatview.auth.security;
 
 import java.util.Collection;
 import java.util.List;

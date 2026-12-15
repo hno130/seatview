@@ -1,8 +1,8 @@
-package com.ssafy.seatview.booking.dao;
+package com.ssafy.seatview.auth.dao;
 
 import org.apache.ibatis.annotations.Mapper;
 
-import com.ssafy.seatview.booking.dto.LoginRequest;
+import com.ssafy.seatview.auth.dto.LoginRequest;
 import com.ssafy.seatview.domain.Member;
 
 @Mapper

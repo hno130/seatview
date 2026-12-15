@@ -1,4 +1,4 @@
-package com.ssafy.seatview.booking.controller;
+package com.ssafy.seatview.auth.controller;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.annotation.Transactional;
@@ -8,10 +8,10 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.ssafy.seatview.booking.dto.LoginRequest;
-import com.ssafy.seatview.booking.dto.LoginResponse;
-import com.ssafy.seatview.booking.dto.SignupRequest;
-import com.ssafy.seatview.booking.service.AuthService;
+import com.ssafy.seatview.auth.dto.LoginRequest;
+import com.ssafy.seatview.auth.dto.LoginResponse;
+import com.ssafy.seatview.auth.dto.SignupRequest;
+import com.ssafy.seatview.auth.service.AuthService;
 import com.ssafy.seatview.common.security.JWTProvider;
 
 import jakarta.validation.Valid;

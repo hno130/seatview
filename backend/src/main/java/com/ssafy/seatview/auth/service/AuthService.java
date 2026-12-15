@@ -1,4 +1,4 @@
-package com.ssafy.seatview.booking.service;
+package com.ssafy.seatview.auth.service;
 
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -8,12 +8,12 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.ssafy.seatview.booking.dao.AuthDao;
-import com.ssafy.seatview.booking.dto.LoginRequest;
-import com.ssafy.seatview.booking.dto.LoginResponse;
-import com.ssafy.seatview.booking.dto.MemberResponse;
-import com.ssafy.seatview.booking.dto.SignupRequest;
-import com.ssafy.seatview.booking.security.CustomUserDetails;
+import com.ssafy.seatview.auth.dao.AuthDao;
+import com.ssafy.seatview.auth.dto.LoginRequest;
+import com.ssafy.seatview.auth.dto.LoginResponse;
+import com.ssafy.seatview.auth.dto.MemberResponse;
+import com.ssafy.seatview.auth.dto.SignupRequest;
+import com.ssafy.seatview.auth.security.CustomUserDetails;
 import com.ssafy.seatview.common.exception.BusinessException;
 import com.ssafy.seatview.common.exception.ErrorCode;
 import com.ssafy.seatview.common.security.JWTProvider;
