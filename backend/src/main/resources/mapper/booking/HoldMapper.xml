@@ -51,4 +51,16 @@
 				AND ss.held_until = #{heldUntil})
 	</select>
 
+	<!-- 좌석 선점 풀기 -->
+	<update id = "release">
+		UPDATE schedule_seat ss 
+		JOIN seat s ON ss.seat_id = s.seat_id  
+		SET ss.held_by = NULL,
+		    ss.held_until = NULL,
+		    ss.status = 'AVAILABLE'
+		WHERE s.seat_code IN <foreach collection = "seatCodes" item = "code" open = "(" separator="," close=")">#{code}</foreach>
+		AND ss.held_by = #{memberId}
+		AND ss.schedule_id = #{scheduleId}
+		AND ss.status = 'HELD'
+	</update>
 </mapper>

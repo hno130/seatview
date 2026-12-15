@@ -88,4 +88,9 @@ public class HoldService {
 		
 		return new HoldResponse(seatCodes, expiresAt);
 	}
+	
+	@Transactional
+	public void releaseMyHold(Long scheduleId, Long memberId, List<String> seatCodes) {
+		bDao.release(scheduleId, memberId, seatCodes);
+	}
 }
