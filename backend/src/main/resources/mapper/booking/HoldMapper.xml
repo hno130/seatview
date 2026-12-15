@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ssafy.seatview.booking.dao.HoldDao">
+	
+	<!-- scheduleId 조회 -->
+
+	
+	<!-- 선점 -->
+	<update id = "hold">
+		UPDATE schedule_seat ss 
+		JOIN seat s ON s.seat_id = ss.seat_id
+		SET ss.status = 'HELD', 
+			ss.held_by = #{memberId},
+			ss.held_until = #{heldUntil}
+		WHERE ss.schedule_id = #{scheduleId}
+		AND   (ss.status = 'AVAILABLE' OR (ss.status = 'HELD' AND ss.held_until &lt; NOW()))
+		AND	  s.seat_code in 
+		<foreach collection = "seatCodes" item = "code" open = "(" separator="," close=")">#{code}</foreach>
+	</update>
+
+</mapper>

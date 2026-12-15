@@ -1,0 +1,56 @@
+package com.ssafy.seatview.booking.service;
+
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
+import java.util.List;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.ssafy.seatview.booking.dao.HoldDao;
+import com.ssafy.seatview.booking.dto.HoldRequest;
+import com.ssafy.seatview.booking.dto.HoldResponse;
+import com.ssafy.seatview.common.exception.BusinessException;
+import com.ssafy.seatview.common.exception.ErrorCode;
+
+import lombok.RequiredArgsConstructor;
+
+@Service
+@RequiredArgsConstructor
+public class HoldService {
+	
+	private final HoldDao bDao;
+	
+	/* 예외상황
+	 * 1. 예매하려는 회차가 존재하지 않는 회차일 때
+	 * 2. 존재하지 않는 좌석코드가 요청됐을 때
+	 * 3. 예매오픈일 이전의 회차를 예매하려 할 때
+	 * 4. 최대좌석 수를 넘어 선점하려고 할 때
+	 * 5. 선점요청이 들어온 좌석이 일부 선점불가능할 때
+	 * 6. 데드락  
+	 */
+	
+	/* 선점 방법
+	 * 1. UPDATE문은 단순히 영향받은 row의 개수만 돌려준다.
+	 * 2. 그렇기 때문에 선점만료시간(=expiresAt)을 해당 메소드에서 계산하여, Dao와 컨트롤러에 넘겨줄 수 있도록 한다.
+	 * 3. UPDATE 이후 영향을 받은 row의 개수, 즉 선점된 좌석개수(=heldCnt)가 요청됐던 좌석개수(=holdRequest)와 다르면 선점은 실패한 것이다.
+	 * 4. row 개수가 같다면, 좌석리스트와 선점만료시간을 return해준다.
+	 */
+	@Transactional
+	public HoldResponse hold(Long scheduleId, Long memberId, List<String> seatCodes) {
+
+		
+		LocalDateTime now = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS);
+		LocalDateTime expiresAt = now.plusMinutes(5);
+		
+		int heldCnt = bDao.hold(scheduleId, memberId, seatCodes, expiresAt); 
+		
+		//예외상황 4
+		if(heldCnt != seatCodes.size()) {
+			//아직 구현 X
+			List<String> unheldSeats = bDao.findUnheld(seatCodes);
+			throw new BusinessException(ErrorCode.SEAT_UNAVAILABLE, unheldSeats);
+		}
+		return new HoldResponse(seatList, expiresAt);
+	}
+}
