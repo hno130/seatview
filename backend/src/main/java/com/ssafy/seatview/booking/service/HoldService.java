@@ -4,6 +4,7 @@ import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -15,7 +16,9 @@ import com.ssafy.seatview.common.exception.ErrorCode;
 import com.ssafy.seatview.domain.Schedule;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class HoldService {
@@ -40,12 +43,15 @@ public class HoldService {
 	@Transactional
 	public HoldResponse hold(Long scheduleId, Long memberId, List<String> seatCodes) {
 		
+		//중복 제거
+		seatCodes = seatCodes.stream().distinct().toList();
+		
 		LocalDateTime now = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS);
 		LocalDateTime expiresAt = now.plusMinutes(5);
 		
 		Schedule schedule = bDao.findSchedule(scheduleId);
 		
-		//예외상황 1, 3, 4
+		//예외상황 1, 3
 		if(schedule == null) {
 			throw new BusinessException(ErrorCode.NOT_FOUND, "해당 회차는 존재하지 않습니다.");
 		} else if(now.isBefore(schedule.getBookingOpenAt())) {
@@ -54,10 +60,27 @@ public class HoldService {
 			throw new BusinessException(ErrorCode.BOOKING_CLOSED);
 		}
 		
-		
-		int heldCnt = bDao.hold(scheduleId, memberId, seatCodes, expiresAt); 
-		
+		//예외상황 2
+		List<String> foundSeats = bDao.findSeats(scheduleId, seatCodes);
+		List<String> notExist = seatCodes.stream().filter(sc->!foundSeats.contains(sc)).toList();
+		if(!notExist.isEmpty())
+			throw new BusinessException(ErrorCode.NOT_FOUND, "존재하지 않는 좌석입니다", notExist);
 		//예외상황 4
+		int curCount = bDao.countMyHolds(scheduleId, memberId);
+		if(curCount + seatCodes.size() > 4) {
+			throw new BusinessException(ErrorCode.NOT_FOUND, "존재하지 않는 좌석입니다", notExist);
+		}
+		
+		//좌석 선점
+		int heldCnt;
+		try{
+			heldCnt = bDao.hold(scheduleId, memberId, seatCodes, expiresAt); 
+		}catch(PessimisticLockingFailureException e) {
+			log.warn("선점 중 잠금 충돌: scheduleId={}, codes={}", scheduleId, seatCodes);
+		    throw new BusinessException(ErrorCode.SEAT_UNAVAILABLE);
+		}
+		
+		//예외상황 5
 		if(heldCnt != seatCodes.size()) {
 			List<String> unheldSeats = bDao.findUnheld(scheduleId, memberId, seatCodes, expiresAt);
 			throw new BusinessException(ErrorCode.SEAT_UNAVAILABLE, unheldSeats);

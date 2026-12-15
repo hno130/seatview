@@ -9,6 +9,24 @@
 		WHERE schedule_id = #{scheduleId}
 	</select>
 	
+	<!-- 좌석 조회-->
+	<select id = "findSeats" resultType = "String">
+		SELECT s.seat_code
+		FROM seat s
+		JOIN schedule_seat ss ON s.seat_id = ss.seat_id 
+		WHERE ss.schedule_id = #{scheduleId}
+		AND s.seat_code IN <foreach collection = "seatCodes" item = "code" open = "(" separator="," close=")">#{code}</foreach>
+	</select>
+	
+	<!-- 좌석수 카운트 -->
+	<select id = "countMyHolds" resultType = "int">
+		SELECT COUNT(*)
+		FROM schedule_seat
+		WHERE schedule_id = #{scheduleId}
+		AND	  held_by = #{memberId}
+		AND held_until >= NOW()
+	</select>
+	
 	<!-- 선점 -->
 	<update id = "hold">
 		UPDATE schedule_seat ss 
@@ -18,8 +36,7 @@
 			ss.held_until = #{heldUntil}
 		WHERE ss.schedule_id = #{scheduleId}
 		AND   (ss.status = 'AVAILABLE' OR (ss.status = 'HELD' AND ss.held_until &lt; NOW()))
-		AND	  s.seat_code in 
-		<foreach collection = "seatCodes" item = "code" open = "(" separator="," close=")">#{code}</foreach>
+		AND	  s.seat_code IN <foreach collection = "seatCodes" item = "code" open = "(" separator="," close=")">#{code}</foreach>
 	</update>
 	
 	<!-- 미선점 좌석 조회 -->
@@ -27,8 +44,7 @@
 		SELECT s.seat_code
 		FROM seat s
 		JOIN schedule_seat ss ON s.seat_id = ss.seat_id
-		WHERE s.seat_code in 
-		<foreach collection = "seatCodes" item = "code" open = "(" separator="," close=")">#{code}</foreach>
+		WHERE s.seat_code IN <foreach collection = "seatCodes" item = "code" open = "(" separator="," close=")">#{code}</foreach>
 		AND ss.schedule_id = #{scheduleId}
 		AND NOT(ss.status = 'HELD'
 				AND ss.held_by = #{memberId}

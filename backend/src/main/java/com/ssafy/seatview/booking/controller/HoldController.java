@@ -1,5 +1,6 @@
 package com.ssafy.seatview.booking.controller;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -33,8 +34,6 @@ public class HoldController {
 								   @Valid @RequestBody HoldRequest holdRequest){
 		
 		HoldResponse result = bService.hold(scheduleId, memberId, holdRequest.getSeatCodes());
-		
-		//나중에 수정
-		return ResponseEntity.ok(null);
+	    return ResponseEntity.status(HttpStatus.CREATED).body(result);
 	}
 }

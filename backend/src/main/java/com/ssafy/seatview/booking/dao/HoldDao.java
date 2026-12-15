@@ -12,7 +12,15 @@ import jakarta.validation.constraints.NotBlank;
 
 @Mapper
 public interface HoldDao {
+	
+	public Schedule findSchedule(Long scheduleId);
+	
+	public List<String> findSeats(@Param("scheduleId") Long scheduleId,
+								  @Param("seatCodes") List<String> seatCodes);
 
+	public int countMyHolds(@Param("scheduleId") Long scheduleId,
+							@Param("memberId") Long memberId);
+	
 	public int hold(@Param("scheduleId") Long scheduleId, 
 				    @Param("memberId") Long memberId, 
 				    @Param("seatCodes") List<String> seatCodes, 
@@ -22,7 +30,5 @@ public interface HoldDao {
 		    					   @Param("memberId") Long memberId, 
 		    					   @Param("seatCodes") List<String> seatCodes, 
 		    					   @Param("heldUntil") LocalDateTime expiresAt);
-
-	public Schedule findSchedule(Long scheduleId);
 
 }
