@@ -31,10 +31,10 @@ public interface HoldDao {
 		    					   @Param("memberId") Long memberId, 
 		    					   @Param("seatCodes") List<String> seatCodes, 
 		    					   @Param("heldUntil") LocalDateTime expiresAt);
-
-	public ScheduleSeat getMyHolds(@Param("memberId") Long memberId);
 	
-	public void release(@Param("scheduleId") Long scheduleId,
-					    @Param("memberId") Long memberId,
-					    @Param("seatCodes") List<String> seatCodes);
+//	public void release(@Param("scheduleId") Long scheduleId,
+//					    @Param("memberId") Long memberId,
+//					    @Param("seatCodes") List<String> seatCodes);
+//	
+//	
 }

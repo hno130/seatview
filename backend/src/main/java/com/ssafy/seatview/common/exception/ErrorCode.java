@@ -19,6 +19,7 @@ public enum ErrorCode {
     DUPLICATE_EMAIL(HttpStatus.CONFLICT, "이메일 중복"),
     SEAT_UNAVAILABLE(HttpStatus.CONFLICT, "이미 선점된 좌석"),
     HOLD_EXPIRED(HttpStatus.CONFLICT, "선점 시간 만료"),
+    HOLD_LIMIT_EXCEEDED(HttpStatus.CONFLICT, "선점 가능 좌석 수 초과"),
     BOOKING_NOT_OPEN(HttpStatus.CONFLICT, "예매 오픈 전"),
     BOOKING_CLOSED(HttpStatus.CONFLICT, "예매 종료"),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "서버 내부 오류"),

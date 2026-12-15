@@ -9,10 +9,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.ssafy.seatview.booking.dao.HoldDao;
+import com.ssafy.seatview.booking.dao.ReservationDao;
+import com.ssafy.seatview.booking.dto.HeldSeatInfo;
 import com.ssafy.seatview.booking.dto.HoldRequest;
 import com.ssafy.seatview.booking.dto.HoldResponse;
 import com.ssafy.seatview.common.exception.BusinessException;
 import com.ssafy.seatview.common.exception.ErrorCode;
+import com.ssafy.seatview.domain.Reservation;
 import com.ssafy.seatview.domain.Schedule;
 
 import lombok.RequiredArgsConstructor;
@@ -24,6 +27,7 @@ import lombok.extern.slf4j.Slf4j;
 public class HoldService {
 	
 	private final HoldDao bDao;
+	private final ReservationDao rDao;
 	
 	/* 예외상황
 	 * 1. 예매하려는 회차가 존재하지 않는 회차일 때
@@ -38,7 +42,10 @@ public class HoldService {
 	 * 1. UPDATE문은 단순히 영향받은 row의 개수만 돌려준다.
 	 * 2. 그렇기 때문에 선점만료시간(=expiresAt)을 해당 메소드에서 계산하여, Dao와 컨트롤러에 넘겨줄 수 있도록 한다.
 	 * 3. UPDATE 이후 영향을 받은 row의 개수, 즉 선점된 좌석개수(=heldCnt)가 요청됐던 좌석개수(=holdRequest)와 다르면 선점은 실패한 것이다.
-	 * 4. row 개수가 같다면, 좌석리스트와 선점만료시간을 return해준다.
+	 * 4. row 개수가 같다면, 좌석 선점(=예매)는 정상완료된 것이다.
+	 */
+	/* 예매(=reservation) 생성
+	 * 
 	 */
 	@Transactional
 	public HoldResponse hold(Long scheduleId, Long memberId, List<String> seatCodes) {
@@ -47,7 +54,7 @@ public class HoldService {
 		seatCodes = seatCodes.stream().distinct().toList();
 		
 		LocalDateTime now = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS);
-		LocalDateTime expiresAt = now.plusMinutes(5);
+		LocalDateTime heldUntil = now.plusMinutes(5);
 		
 		Schedule schedule = bDao.findSchedule(scheduleId);
 		
@@ -68,13 +75,13 @@ public class HoldService {
 		//예외상황 4
 		int curCount = bDao.countMyHolds(scheduleId, memberId);
 		if(curCount + seatCodes.size() > 4) {
-			throw new BusinessException(ErrorCode.NOT_FOUND, "존재하지 않는 좌석입니다", notExist);
+			throw new BusinessException(ErrorCode.HOLD_LIMIT_EXCEEDED);
 		}
 		
 		//좌석 선점
 		int heldCnt;
 		try{
-			heldCnt = bDao.hold(scheduleId, memberId, seatCodes, expiresAt); 
+			heldCnt = bDao.hold(scheduleId, memberId, seatCodes, heldUntil); 
 		}catch(PessimisticLockingFailureException e) {
 			log.warn("선점 중 잠금 충돌: scheduleId={}, codes={}", scheduleId, seatCodes);
 		    throw new BusinessException(ErrorCode.SEAT_UNAVAILABLE);
@@ -82,15 +89,29 @@ public class HoldService {
 		
 		//예외상황 5
 		if(heldCnt != seatCodes.size()) {
-			List<String> unheldSeats = bDao.findUnheld(scheduleId, memberId, seatCodes, expiresAt);
+			List<String> unheldSeats = bDao.findUnheld(scheduleId, memberId, seatCodes, heldUntil);
 			throw new BusinessException(ErrorCode.SEAT_UNAVAILABLE, unheldSeats);
 		}
 		
-		return new HoldResponse(seatCodes, expiresAt);
+		//예매(=reservation) 생성
+		List<HeldSeatInfo> seats = rDao.findHeldSeats(scheduleId, memberId, seatCodes, heldUntil);
+	    int totalPrice = seats.stream().mapToInt(HeldSeatInfo::getPrice).sum();
+		
+	    Reservation reservation = new Reservation();
+	    reservation.setMemberId(memberId);
+	    reservation.setScheduleId(scheduleId);
+	    reservation.setTotalPrice(totalPrice);
+	    reservation.setReservedAt(now);
+	    reservation.setExpiresAt(heldUntil);
+	    
+	    int resvResult = rDao.makeReservation(reservation);
+	    int resvSeatsResult = rDao.makeResvSeats(reservation.getReservationId(), seats);
+	    
+	    return new HoldResponse(reservation.getReservationId(), seatCodes, totalPrice, heldUntil);
 	}
 	
-	@Transactional
-	public void releaseMyHold(Long scheduleId, Long memberId, List<String> seatCodes) {
-		bDao.release(scheduleId, memberId, seatCodes);
-	}
+//	@Transactional
+//	public void releaseMyHold(Long scheduleId, Long memberId, List<String> seatCodes) {
+//		bDao.release(scheduleId, memberId, seatCodes);
+//	}
 }
