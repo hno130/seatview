@@ -25,7 +25,7 @@ public class SeatController {
 		return seatService.getSeatMap(scheduleId);
 	}
 	@GetMapping("/{scheduleId}/seats/compare")
-	public List<SeatCompareResponse> compare(@PathVariable("scheduleId") Long scheduleId, @RequestParam("seatId") List<Long> seatIds){
+	public List<SeatCompareResponse> compare(@PathVariable("scheduleId") Long scheduleId, @RequestParam("seatIds") List<Long> seatIds){
 		return seatService.compareSeats(scheduleId, seatIds);
 	}
 }
