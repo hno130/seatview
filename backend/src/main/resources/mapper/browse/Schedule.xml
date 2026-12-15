@@ -2,10 +2,20 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
   "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.ssafy.seatview.browse.dao.ScheduleMapper">
-  <select id="findById" resultType="com.ssafy.seatview.domain.Schedule">
-  	SELECT schedule_id, performance_id, start_at, booking_open_at
-    FROM schedule
-    WHERE performance_id = #{performanceId}
-    ORDER BY start_at
+
+  <!--
+    회차 선택 (목업 2번): 회차마다 남은 좌석 수를 같이 센다
+    남은 좌석 = AVAILABLE + 선점 시간이 지난 HELD (좌석 맵과 같은 규칙)
+  -->
+  <select id="findByPerformanceId" resultType="com.ssafy.seatview.browse.dto.ScheduleResponse">
+    SELECT sc.schedule_id, sc.performance_id, sc.start_at, sc.booking_open_at,
+           (SELECT COUNT(*)
+              FROM schedule_seat ss
+             WHERE ss.schedule_id = sc.schedule_id
+               AND (ss.status = 'AVAILABLE'
+                    OR (ss.status = 'HELD' AND ss.held_until &lt; NOW()))) AS remaining_seats
+    FROM schedule sc
+    WHERE sc.performance_id = #{performanceId}
+    ORDER BY sc.start_at
   </select>
 </mapper>

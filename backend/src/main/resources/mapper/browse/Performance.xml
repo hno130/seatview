@@ -2,14 +2,62 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
   "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.ssafy.seatview.browse.dao.PerformanceMapper">
-  <select id="findAll" resultType="com.ssafy.seatview.domain.Performance">
+
+  <!--
+    공연 목록 카드 (목업 1번)
+    - 안쪽 SELECT(t)에서 공연마다 숫자를 모으고, 바깥 SELECT에서 그 숫자로 상태를 정한다
+    - "예매 중인 회차" = 예매가 열렸고(booking_open_at <= 지금) 아직 시작 안 한(start_at > 지금) 회차
+    - 남은 좌석 = AVAILABLE + 선점 시간이 지난 HELD (좌석 맵과 같은 규칙)
+  -->
+  <select id="findAll" resultType="com.ssafy.seatview.browse.dto.PerformanceListResponse">
+    SELECT t.*,
+           CASE WHEN t.open_schedule_count > 0 AND t.remaining_seats > 0 THEN 'ON_SALE'
+                WHEN t.open_schedule_count > 0 THEN 'SOLD_OUT'
+                WHEN t.next_open_at IS NOT NULL THEN 'NOT_OPEN'
+                ELSE 'CLOSED'
+           END AS status
+    FROM (
+      SELECT p.performance_id, p.title, p.poster_url, p.running_minutes,
+             v.name AS venue_name,
+             (SELECT MIN(pg.price)
+                FROM price_grade pg
+               WHERE pg.performance_id = p.performance_id) AS min_price,
+             (SELECT COUNT(*)
+                FROM schedule sc
+               WHERE sc.performance_id = p.performance_id
+                 AND sc.booking_open_at &lt;= NOW()
+                 AND sc.start_at > NOW()) AS open_schedule_count,
+             (SELECT COUNT(*)
+                FROM schedule sc
+                JOIN schedule_seat ss ON ss.schedule_id = sc.schedule_id
+               WHERE sc.performance_id = p.performance_id
+                 AND sc.booking_open_at &lt;= NOW()
+                 AND sc.start_at > NOW()
+                 AND (ss.status = 'AVAILABLE'
+                      OR (ss.status = 'HELD' AND ss.held_until &lt; NOW()))) AS remaining_seats,
+             (SELECT MIN(sc.booking_open_at)
+                FROM schedule sc
+               WHERE sc.performance_id = p.performance_id
+                 AND sc.booking_open_at > NOW()) AS next_open_at
+        FROM performance p
+        JOIN venue v ON v.venue_id = p.venue_id
+    ) t
+    ORDER BY t.performance_id
+  </select>
+
+  <select id="findById" resultType="com.ssafy.seatview.domain.Performance">
     SELECT performance_id, venue_id, title, poster_url, description, running_minutes
     FROM performance
-    ORDER BY performance_id
-  </select>
-  <select id="findById" resultType="com.ssafy.seatview.domain.Performance">
-  	SELECT performance_id, venue_id, title, poster_url, description, running_minutes
-    FROM performance
     WHERE performance_id = #{performanceId}
+  </select>
+
+  <!-- 공연 상세 (목업 2번): 공연장 이름, 총 좌석 수, 3D 화면용 model_url, 근거 등급 -->
+  <select id="findDetailById" resultType="com.ssafy.seatview.browse.dto.PerformanceDetailResponse">
+    SELECT p.performance_id, p.venue_id, p.title, p.poster_url, p.description, p.running_minutes,
+           v.name AS venue_name, v.model_url, v.evidence_grade,
+           (SELECT COUNT(*) FROM seat s WHERE s.venue_id = p.venue_id) AS total_seats
+    FROM performance p
+    JOIN venue v ON v.venue_id = p.venue_id
+    WHERE p.performance_id = #{performanceId}
   </select>
 </mapper>
