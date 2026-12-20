@@ -8,3 +8,5 @@ spring:
 app:
   jwt:
     secret: "32자 이상 무작위 문자열 (openssl rand -base64 48)"
+  ai:
+    api-key: "여기에_GMS_키"
