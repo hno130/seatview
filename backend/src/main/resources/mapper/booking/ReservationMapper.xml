@@ -61,5 +61,46 @@
       	JOIN price_grade pg   ON pg.grade_id = ss.grade_id
      	WHERE rs.reservation_id = #{reservationId}
      	ORDER BY s.seat_code
-</select>
+	</select>
+
+	<!-- 결제, 취소 전에 예매를 잠그고 읽기 -->
+	<select id="findForUpdate" resultType="com.ssafy.seatview.domain.Reservation">
+		SELECT reservation_id, member_id, schedule_id, status, total_price,
+		       reserved_at, expires_at, confirmed_at, cancelled_at
+		 FROM reservation
+		 WHERE reservation_id = #{reservationId}
+		 FOR UPDATE
+	</select>
+
+	<update id = "deleteReservation">
+		UPDATE reservation 
+		SET status = 'CANCELLED',
+			cancelled_at = NOW()
+		WHERE reservation_id = #{reservationId}
+		AND status IN ('PENDING', 'CONFIRMED')
+	</update>
+	
+	<update id = "releaseMySeats">
+		UPDATE schedule_seat ss
+		JOIN reservation_seat rs ON ss.schedule_seat_id = rs.schedule_seat_id
+		SET ss.status = 'AVAILABLE',
+			ss.held_by = NULL,
+			ss.held_until = NULL
+		WHERE rs.reservation_id = #{reservationId}
+		AND ss.status = 'HELD'
+		AND ss.held_by = #{memberId}
+		AND ss.held_until = #{expiresAt}
+	</update>
+	
+	<update id="unsellSeats">
+    	UPDATE schedule_seat ss
+      	JOIN reservation_seat rs ON rs.schedule_seat_id = ss.schedule_seat_id
+      	SET ss.status = 'AVAILABLE',
+            ss.held_by = NULL,
+            ss.held_until = NULL
+     	WHERE rs.reservation_id = #{reservationId}
+       	AND ss.status = 'SOLD'
+       	AND ss.held_by = #{memberId}
+	</update>
+	
 </mapper>

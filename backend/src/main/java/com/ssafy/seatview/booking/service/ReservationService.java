@@ -7,12 +7,14 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.ssafy.seatview.booking.dao.HoldDao;
 import com.ssafy.seatview.booking.dao.ReservationDao;
 import com.ssafy.seatview.booking.dto.ReservationDetail;
 import com.ssafy.seatview.booking.dto.ReservationResponse;
 import com.ssafy.seatview.booking.dto.ReservedSeat;
 import com.ssafy.seatview.common.exception.BusinessException;
 import com.ssafy.seatview.common.exception.ErrorCode;
+import com.ssafy.seatview.domain.Reservation;
 
 import lombok.RequiredArgsConstructor;
 
@@ -35,9 +37,9 @@ public class ReservationService {
 		}
 		
 		LocalDateTime now = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS);
-		String status = (d.getStatus().equals("PENDING") && d.getExpiresAt().isBefore(now))?d.getStatus():"EXPIRED";
+		String status = (d.getStatus().equals("PENDING") && d.getExpiresAt().isBefore(now))?"EXPIRED":d.getStatus();
 		
-		List<ReservedSeat> seatList = rDao.findSeats(reservationId);
+		List<ReservedSeat> seatList = rDao.findReservedSeats(reservationId);
 		if (seatList.isEmpty()) {
 		    // 예매와 좌석은 한 트랜잭션에서 같이 만들어지므로, 여기 오면 데이터가 깨진 것
 		    throw new IllegalStateException("예매에 좌석이 없음: reservationId=" + reservationId);
@@ -49,5 +51,23 @@ public class ReservationService {
 	@Transactional
 	public void cancelReservation(Long reservationId, Long memberId) {
 		
+		Reservation r = rDao.findForUpdate(reservationId);
+		
+		//예외상황
+		if(r == null) {
+			throw new BusinessException(ErrorCode.NOT_FOUND, "존재하지 않는 예매정보");
+		}
+		if(!r.getMemberId().equals(memberId)) {
+			throw new BusinessException(ErrorCode.FORBIDDEN, "예매한 회원과 정보 일치하지 않음");
+		}
+		
+		//결제전 취소, 결제후 취소
+		switch(r.getStatus()) {
+		  case "CANCELLED" -> { return; }                                      // 이미 취소: 그대로 204
+	      case "PENDING"   -> rDao.releaseMySeats(reservationId, memberId, r.getExpiresAt());
+	      case "CONFIRMED" -> rDao.unsellSeats(reservationId, memberId);
+		}
+		
+		rDao.deleteReservation(reservationId);
 	}
 }
