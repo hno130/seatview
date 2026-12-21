@@ -110,8 +110,4 @@ public class HoldService {
 	    return new HoldResponse(reservation.getReservationId(), seatCodes, totalPrice, heldUntil);
 	}
 	
-//	@Transactional
-//	public void releaseMyHold(Long scheduleId, Long memberId, List<String> seatCodes) {
-//		bDao.release(scheduleId, memberId, seatCodes);
-//	}
 }

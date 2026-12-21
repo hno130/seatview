@@ -43,12 +43,4 @@ public class HoldController {
 	    return ResponseEntity.status(HttpStatus.CREATED).body(result);
 	}
 	
-//	@Operation(summary = "선점 풀기")
-//	@DeleteMapping("/{scheduleId}/holds")
-//	public ResponseEntity<Void> release(@PathVariable("scheduleId") Long scheduleId,
-//	                                    @RequestParam @NotBlank List<String> seatCodes,
-//	                                    @AuthenticationPrincipal Long memberId) {
-//	    bService.releaseMyHold(scheduleId, memberId, seatCodes);
-//	    return ResponseEntity.noContent().build();
-//	}
 }

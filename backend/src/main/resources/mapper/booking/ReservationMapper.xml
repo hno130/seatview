@@ -31,4 +31,35 @@
     		</foreach>
     </insert>
     
+    <select id = "findDetail" resultType = "com.ssafy.seatview.booking.dto.ReservationDetail">
+     SELECT r.reservation_id,
+           r.member_id,
+           r.status,
+           r.total_price,
+           r.expires_at,
+           p.title AS performance_title,
+           v.name  AS venue_name,
+           sc.start_at
+      FROM reservation r
+      JOIN schedule sc   ON sc.schedule_id = r.schedule_id
+      JOIN performance p ON p.performance_id = sc.performance_id
+      JOIN venue v       ON v.venue_id = p.venue_id
+      WHERE r.reservation_id = #{reservationId}
+    </select>
+    
+    <select id="findReservedSeats" resultType="com.ssafy.seatview.booking.dto.ReservedSeat">
+    	SELECT s.seat_code,
+           s.floor,
+           s.section,
+           s.row_label,
+           s.seat_number,
+           pg.name AS grade_name,
+           rs.price
+      	FROM reservation_seat rs
+    	JOIN schedule_seat ss ON ss.schedule_seat_id = rs.schedule_seat_id
+      	JOIN seat s           ON s.seat_id = ss.seat_id
+      	JOIN price_grade pg   ON pg.grade_id = ss.grade_id
+     	WHERE rs.reservation_id = #{reservationId}
+     	ORDER BY s.seat_code
+</select>
 </mapper>

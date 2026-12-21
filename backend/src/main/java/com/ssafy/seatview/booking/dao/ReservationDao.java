@@ -7,6 +7,8 @@ import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
 import com.ssafy.seatview.booking.dto.HeldSeatInfo;
+import com.ssafy.seatview.booking.dto.ReservationDetail;
+import com.ssafy.seatview.booking.dto.ReservedSeat;
 import com.ssafy.seatview.domain.Reservation;
 
 @Mapper
@@ -21,4 +23,7 @@ public interface ReservationDao {
     
     int makeResvSeats(@Param("reservationId")Long reservationId, 
     				  @Param("seats") List<HeldSeatInfo> seats);
+    
+    ReservationDetail findDetail(Long reservationId);
+    List<ReservedSeat> findSeats(Long reservationId);
 }
