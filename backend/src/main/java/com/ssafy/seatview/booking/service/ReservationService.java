@@ -2,6 +2,7 @@ package com.ssafy.seatview.booking.service;
 
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.List;
 
 import org.springframework.stereotype.Service;
@@ -87,6 +88,24 @@ public class ReservationService {
 	        throw new BusinessException(ErrorCode.HOLD_EXPIRED);       // 일부만 팔리는 일 없이 롤백
 	    }
 	    rDao.markPaid(reservationId, now);
+	}
+
+	@Transactional(readOnly = true)
+	public List<ReservationResponse> getReservationList(Long memberId) {
+		// TODO Auto-generated method stub
+		LocalDateTime now = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS);
+		List<ReservationDetail> resvList = rDao.findAllReservations(memberId);
+		List<ReservationResponse> result = new ArrayList<>();
+		for(ReservationDetail r : resvList) {
+			String status = (r.getStatus().equals("PENDING") && r.getExpiresAt().isBefore(now))?"EXPIRED":r.getStatus();
+			List<ReservedSeat> rs = rDao.findReservedSeats(r.getReservationId());
+	        if (rs.isEmpty()) {
+	            throw new IllegalStateException("예매에 좌석이 없음: reservationId=" + r.getReservationId());
+	        }
+			result.add(ReservationResponse.of(r, status, rs));
+		}
+		
+		return result;
 	}
 	
 	

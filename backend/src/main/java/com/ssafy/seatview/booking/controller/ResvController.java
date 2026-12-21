@@ -1,5 +1,7 @@
 package com.ssafy.seatview.booking.controller;
 
+import java.util.List;
+
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -36,7 +38,7 @@ public class ResvController {
 	public ResponseEntity<?> cancelReservation(@PathVariable Long reservationId,
 											   @AuthenticationPrincipal Long memberId){
 		rService.cancelReservation(reservationId, memberId);
-		return ResponseEntity.ok("삭제완료");
+		return ResponseEntity.noContent().build();
 	}
 	
 	@Operation(summary = "결제 확정")
@@ -46,4 +48,11 @@ public class ResvController {
 	    rService.pay(reservationId, memberId);
 	    return ResponseEntity.ok(rService.getReservationInfo(reservationId, memberId));   // CONFIRMED가 된 예매
 	}
+	
+	@GetMapping("/me")
+	public ResponseEntity<?> myReservationLists(@AuthenticationPrincipal Long memberId){
+		List<ReservationResponse> resvList = rService.getReservationList(memberId);
+		return ResponseEntity.ok(resvList);
+	}
+	
 }

@@ -48,5 +48,7 @@ public interface ReservationDao {
     
     int markPaid(@Param("reservationId") Long reservationId, 
     			 @Param("now") LocalDateTime now);
+
+	List<ReservationDetail> findAllReservations(Long memberId);
     
 }

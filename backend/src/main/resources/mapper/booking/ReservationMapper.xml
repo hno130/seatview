@@ -128,4 +128,20 @@
 		AND status = 'PENDING'
 	</update>
 	
+	<select id = "findAllReservations" resultType = "com.ssafy.seatview.booking.dto.ReservationDetail">
+	     SELECT r.reservation_id,
+	            r.member_id,
+	            r.status,
+	            r.total_price,
+	            r.expires_at,
+	            p.title AS performance_title,
+	            v.name  AS venue_name,
+	            sc.start_at
+	      FROM reservation r
+	      JOIN schedule sc   ON sc.schedule_id = r.schedule_id
+	      JOIN performance p ON p.performance_id = sc.performance_id
+	      JOIN venue v       ON v.venue_id = p.venue_id
+	      WHERE r.member_id = #{memberId}
+	      ORDER BY r.reserved_at DESC, r.reservation_id DESC
+    </select>
 </mapper>
