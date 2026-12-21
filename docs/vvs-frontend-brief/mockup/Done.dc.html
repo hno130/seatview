@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>예매 완료와 내 예매</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800&display=swap">
+<style>
+body{margin:0}
+a{color:#14171F}a:hover{color:#2F5FC4}
+</style>
+</helmet>
+<div style="position: relative; min-height: 800px; background: #F4F5F7; color: #14171F; font-family: 'Noto Sans KR', system-ui, sans-serif; font-size: 15px; line-height: 1.5">
+<header style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding: 0 40px; min-height: 64px; background: #FFFFFF; border-bottom: 1px solid #E1E4EA">
+<a href="Main.dc.html" style="font-weight: 800; font-size: 20px; text-decoration: none; letter-spacing: -0.02em">VVS</a>
+<nav style="display: flex; align-items: center; gap: 28px; font-weight: 500">
+<a href="Main.dc.html" style="text-decoration: none; padding: 12px 0; color: #4A5160">공연</a>
+<a href="Done.dc.html" style="text-decoration: none; padding: 12px 0; border-bottom: 2px solid #14171F">내 예매</a>
+<span style="color: #4A5160">[이름] 님</span>
+</nav>
+</header>
+
+<ol style="display: flex; flex-wrap: wrap; gap: 8px 20px; list-style: none; margin: 0; padding: 14px 40px; background: #FFFFFF; border-bottom: 1px solid #E1E4EA; font-size: 13px; font-weight: 500; color: #4A5160">
+<li>1 공연 선택</li>
+<li>2 좌석 고르기</li>
+<li>3 시야 보기</li>
+<li>4 예매 확인</li>
+<li style="color: #14171F; font-weight: 700">5 완료</li>
+</ol>
+
+<main style="max-width: 760px; margin: 0 auto; padding: 40px 24px 64px; box-sizing: border-box; display: flex; flex-direction: column; gap: 28px">
+
+<sc-if value="{{ hasItems }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; align-items: center; gap: 16px; padding: 20px 22px; background: #E7F4EC; border: 1px solid #A9D5BA; border-radius: 12px">
+<svg aria-hidden="true" width="36" height="36" viewBox="0 0 36 36" fill="none" style="flex: 0 0 36px"><circle cx="18" cy="18" r="17" stroke="#1E6B3F" stroke-width="2"/><path d="M11 18.5l5 5 9-10" stroke="#1E6B3F" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<div style="display: flex; flex-direction: column; gap: 2px">
+<h1 style="margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em">예매가 완료됐어요</h1>
+<span style="font-size: 14px; color: #1F4A30">예매 번호 345 · 1층 B구역 16열 22번</span>
+</div>
+</div>
+</sc-if>
+
+<section style="display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; align-items: baseline; justify-content: space-between">
+<h2 style="margin: 0; font-size: 18px; font-weight: 700">내 예매</h2>
+<a href="Main.dc.html" style="font-size: 14px; padding: 12px 0">다른 공연 보기</a>
+</div>
+
+<sc-for list="{{ tickets }}" as="t" hint-placeholder-count="2">
+<article style="display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between; padding: 20px 22px; background: #FFFFFF; border: 1px solid #E1E4EA; border-radius: 14px">
+<div style="display: flex; flex-direction: column; gap: 4px; min-width: 0">
+<span style="align-self: flex-start; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; background: {{ t.badgeBg }}; color: {{ t.badgeFg }}">{{ t.status }}</span>
+<span style="font-weight: 700; font-size: 17px">{{ t.title }}</span>
+<span style="color: #4A5160; font-size: 14px">{{ t.when }} · 우리금융아트홀</span>
+<span style="font-size: 14px">{{ t.seat }} · {{ t.price }}</span>
+</div>
+<sc-if value="{{ t.canCancel }}" hint-placeholder-val="{{ true }}">
+<button type="button" onClick="{{ t.ask }}" style="min-height: 44px; padding: 0 18px; font: inherit; font-weight: 700; cursor: pointer; border-radius: 10px; background: #FFFFFF; border: 1px solid #8A92A2; color: #14171F">예매 취소</button>
+</sc-if>
+</article>
+</sc-for>
+
+<sc-if value="{{ isEmpty }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 56px 24px; background: #FFFFFF; border: 1px dashed #B5BBC8; border-radius: 14px">
+<span style="font-size: 16px; color: #4A5160">아직 예매한 공연이 없어요.</span>
+<a href="Main.dc.html" style="display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 24px; border-radius: 10px; background: #14171F; color: #FFFFFF; font-weight: 700; text-decoration: none">공연 보러 가기</a>
+</div>
+</sc-if>
+</section>
+</main>
+
+<a href="Chat.dc.html" style="position: absolute; right: 32px; bottom: 28px; display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 20px; border-radius: 999px; background: #2B55B0; color: #FFFFFF; font-weight: 700; text-decoration: none; box-shadow: 0 6px 18px rgba(20, 23, 31, 0.25)"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M3 4.5A1.5 1.5 0 014.5 3h11A1.5 1.5 0 0117 4.5v8a1.5 1.5 0 01-1.5 1.5H9l-4 3v-3h-.5A1.5 1.5 0 013 12.5v-8z" stroke="#FFFFFF" stroke-width="1.6" stroke-linejoin="round"/></svg>AI 좌석 추천</a>
+
+<sc-if value="{{ asking }}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: rgba(20, 23, 31, 0.6); display: flex; align-items: flex-start; justify-content: center; padding: 220px 24px 24px; box-sizing: border-box">
+<div role="dialog" aria-modal="true" aria-label="예매 취소 확인" style="width: 100%; max-width: 420px; display: flex; flex-direction: column; gap: 14px; padding: 26px 26px 22px; background: #FFFFFF; border-radius: 16px; box-sizing: border-box">
+<h2 style="margin: 0; font-size: 19px; font-weight: 800; letter-spacing: -0.02em">이 예매를 취소할까요?</h2>
+<div style="display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; background: #F7F8FA; border-radius: 10px; font-size: 14px">
+<span style="font-weight: 700">{{ askTitle }}</span>
+<span style="color: #4A5160">{{ askDetail }}</span>
+</div>
+<p style="margin: 0; font-size: 14px; color: #4A5160">취소하면 그 자리는 다시 다른 사람이 고를 수 있어요.</p>
+<div style="display: flex; gap: 10px">
+<button type="button" onClick="{{ closeAsk }}" style="flex: 1 1 0; min-height: 48px; font: inherit; font-weight: 700; cursor: pointer; border-radius: 10px; background: #FFFFFF; border: 1px solid #8A92A2; color: #14171F">그대로 둘게요</button>
+<button type="button" onClick="{{ confirmCancel }}" style="flex: 1 1 0; min-height: 48px; font: inherit; font-weight: 700; cursor: pointer; border-radius: 10px; background: #A3261B; border: 1px solid #A3261B; color: #FFFFFF">예매 취소</button>
+</div>
+</div>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"showEmpty":{"editor":"boolean","default":false,"section":"상태 미리 보기"},"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+renderVals() {
+const st = this.state || {};
+const cancelled = st.cancelled || {};
+const askId = st.askId || null;
+const empty = !!(this.props.showEmpty ?? false);
+const list = empty ? [] : [
+{ id: 345, title: '뮤지컬 〈여름밤의 왈츠〉', when: '12월 19일 (토) 오후 2시', seat: '1층 B구역 16열 22번', price: 'R석 88,000원' },
+{ id: 298, title: '뮤지컬 〈여름밤의 왈츠〉', when: '12월 19일 (토) 오후 7시', seat: '2층 E구역 1열 22번', price: 'S석 55,000원' }
+];
+const tickets = list.map((t) => {
+const off = !!cancelled[t.id];
+return {
+...t,
+status: off ? '취소됨' : '예매 완료',
+badgeBg: off ? '#ECEEF2' : '#E7F4EC',
+badgeFg: off ? '#4A5160' : '#1E6B3F',
+canCancel: !off,
+ask: () => this.setState({ askId: t.id })
+};
+});
+const target = list.find((t) => t.id === askId) || null;
+return {
+tickets,
+hasItems: list.length > 0,
+isEmpty: list.length === 0,
+asking: !!target,
+askTitle: target ? target.title : '',
+askDetail: target ? target.when + ' · ' + target.seat : '',
+closeAsk: () => this.setState({ askId: null }),
+confirmCancel: () => this.setState({ cancelled: { ...cancelled, [askId]: true }, askId: null })
+};
+}
+}
+</script>
+</body>
+</html>

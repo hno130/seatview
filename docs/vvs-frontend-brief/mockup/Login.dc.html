@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>로그인과 회원가입</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800&display=swap">
+<style>
+body{margin:0}
+a{color:#14171F}a:hover{color:#2F5FC4}
+</style>
+</helmet>
+<div style="position: relative; min-height: 800px; background: #F4F5F7; color: #14171F; font-family: 'Noto Sans KR', system-ui, sans-serif; font-size: 15px; line-height: 1.5">
+<header style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding: 0 40px; min-height: 64px; background: #FFFFFF; border-bottom: 1px solid #E1E4EA">
+<a href="Main.dc.html" style="font-weight: 800; font-size: 20px; text-decoration: none; letter-spacing: -0.02em">VVS</a>
+<nav style="display: flex; align-items: center; gap: 28px; font-weight: 500">
+<a href="Main.dc.html" style="text-decoration: none; padding: 12px 0; color: #4A5160">공연</a>
+<a href="Done.dc.html" style="text-decoration: none; padding: 12px 0; color: #4A5160">내 예매</a>
+<a href="Login.dc.html" style="text-decoration: none; padding: 10px 18px; border: 1px solid #14171F; border-radius: 8px; background: #FFFFFF">로그인</a>
+</nav>
+</header>
+
+<main style="max-width: 440px; margin: 0 auto; padding: 48px 24px 64px; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px">
+
+<div style="display: flex; gap: 12px; align-items: flex-start; padding: 16px 18px; background: #EEF3FC; border: 1px solid #BFD0F0; border-radius: 12px">
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" style="flex: 0 0 24px"><rect x="4" y="9" width="16" height="9" rx="2" stroke="#2B55B0" stroke-width="2"/><path d="M7 9V6a2 2 0 012-2h6a2 2 0 012 2v3M7 18v2M17 18v2" stroke="#2B55B0" stroke-width="2" stroke-linecap="round"/></svg>
+<div style="display: flex; flex-direction: column; gap: 2px; font-size: 14px">
+<span style="font-weight: 700">{{ bannerTitle }}</span>
+<span style="color: #33415C">{{ bannerText }}</span>
+</div>
+</div>
+
+<sc-if value="{{ isLogin }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 18px; padding: 32px 28px; background: #FFFFFF; border: 1px solid #E1E4EA; border-radius: 14px">
+<h1 style="margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -0.02em">로그인</h1>
+
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="login-email" style="font-size: 14px; font-weight: 500">이메일</label>
+<input id="login-email" type="email" autocomplete="email" placeholder="name@example.com" style="height: 48px; padding: 0 14px; font: inherit; border: 1px solid #8A92A2; border-radius: 8px; background: #FFFFFF; color: #14171F; box-sizing: border-box">
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="login-password" style="font-size: 14px; font-weight: 500">비밀번호</label>
+<input id="login-password" type="password" autocomplete="current-password" aria-describedby="login-error" style="height: 48px; padding: 0 14px; font: inherit; border: 1px solid {{ pwBorder }}; border-radius: 8px; background: #FFFFFF; color: #14171F; box-sizing: border-box">
+<sc-if value="{{ showLoginError }}" hint-placeholder-val="{{ false }}">
+<span id="login-error" style="font-size: 13px; color: #A3261B">이메일이나 비밀번호가 맞지 않아요</span>
+</sc-if>
+</div>
+
+<a href="Confirm.dc.html" style="display: flex; align-items: center; justify-content: center; min-height: 52px; border-radius: 10px; background: #14171F; color: #FFFFFF; font-weight: 700; font-size: 16px; text-decoration: none">로그인하고 계속하기</a>
+
+<p style="margin: 0; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 14px; color: #4A5160">아직 회원이 아니라면 <button type="button" onClick="{{ toSignup }}" style="min-height: 44px; padding: 0 6px; border: 0; background: none; font: inherit; font-weight: 700; color: #14171F; text-decoration: underline; cursor: pointer">회원가입</button></p>
+</div>
+</sc-if>
+
+<sc-if value="{{ isSignup }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 18px; padding: 32px 28px; background: #FFFFFF; border: 1px solid #E1E4EA; border-radius: 14px">
+<h1 style="margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -0.02em">회원가입</h1>
+
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="signup-email" style="font-size: 14px; font-weight: 500">이메일</label>
+<input id="signup-email" type="email" autocomplete="email" maxlength="100" placeholder="name@example.com" aria-describedby="signup-error" style="height: 48px; padding: 0 14px; font: inherit; border: 1px solid {{ emailBorder }}; border-radius: 8px; background: #FFFFFF; color: #14171F; box-sizing: border-box">
+<sc-if value="{{ showSignupError }}" hint-placeholder-val="{{ false }}">
+<span id="signup-error" style="font-size: 13px; color: #A3261B">이미 가입된 이메일이에요</span>
+</sc-if>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="signup-password" style="font-size: 14px; font-weight: 500">비밀번호</label>
+<input id="signup-password" type="password" autocomplete="new-password" style="height: 48px; padding: 0 14px; font: inherit; border: 1px solid #8A92A2; border-radius: 8px; background: #FFFFFF; color: #14171F; box-sizing: border-box">
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="signup-name" style="font-size: 14px; font-weight: 500">이름</label>
+<input id="signup-name" type="text" autocomplete="name" maxlength="30" style="height: 48px; padding: 0 14px; font: inherit; border: 1px solid #8A92A2; border-radius: 8px; background: #FFFFFF; color: #14171F; box-sizing: border-box">
+</div>
+
+<button type="button" onClick="{{ toLogin }}" style="min-height: 52px; border: 0; border-radius: 10px; background: #14171F; color: #FFFFFF; font: inherit; font-weight: 700; font-size: 16px; cursor: pointer">가입하기</button>
+
+<p style="margin: 0; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 14px; color: #4A5160">이미 회원이라면 <button type="button" onClick="{{ toLogin }}" style="min-height: 44px; padding: 0 6px; border: 0; background: none; font: inherit; font-weight: 700; color: #14171F; text-decoration: underline; cursor: pointer">로그인</button></p>
+</div>
+</sc-if>
+
+<a href="Compare.dc.html" style="align-self: center; padding: 12px; font-size: 14px; color: #4A5160">시야 화면으로 돌아가기</a>
+</main>
+
+<a href="Chat.dc.html" style="position: absolute; right: 32px; bottom: 28px; display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 20px; border-radius: 999px; background: #2B55B0; color: #FFFFFF; font-weight: 700; text-decoration: none; box-shadow: 0 6px 18px rgba(20, 23, 31, 0.25)"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M3 4.5A1.5 1.5 0 014.5 3h11A1.5 1.5 0 0117 4.5v8a1.5 1.5 0 01-1.5 1.5H9l-4 3v-3h-.5A1.5 1.5 0 013 12.5v-8z" stroke="#FFFFFF" stroke-width="1.6" stroke-linejoin="round"/></svg>AI 좌석 추천</a>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"party":{"editor":"int","default":1,"min":1,"max":4,"unit":"명","section":"인원 수"},"showError":{"editor":"boolean","default":false,"section":"상태 미리 보기"},"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+renderVals() {
+const mode = (this.state && this.state.mode) || 'login';
+const err = !!(this.props.showError ?? false);
+const party = Math.max(1, Math.min(4, this.props.party ?? 1));
+return {
+bannerTitle: party > 1 ? party + '석을 예매하려고 해요' : '1층 B구역 16열 22번을 예매하려고 해요',
+bannerText: party > 1 ? '로그인하면 고른 자리를 5분 동안 한꺼번에 잡아 둬요.' : '로그인하면 이 자리를 5분 동안 잡아 둬요.',
+isLogin: mode === 'login',
+isSignup: mode === 'signup',
+showLoginError: err,
+showSignupError: err,
+pwBorder: err ? '#A3261B' : '#8A92A2',
+emailBorder: err ? '#A3261B' : '#8A92A2',
+toSignup: () => this.setState({ mode: 'signup' }),
+toLogin: () => this.setState({ mode: 'login' })
+};
+}
+}
+</script>
+</body>
+</html>

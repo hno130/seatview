@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>AI 좌석 추천 챗봇</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800&display=swap">
+<style>
+body{margin:0}
+a{color:#14171F}a:hover{color:#2F5FC4}
+</style>
+</helmet>
+<div style="position: relative; min-height: 800px; background: #F4F5F7; color: #14171F; font-family: 'Noto Sans KR', system-ui, sans-serif; font-size: 15px; line-height: 1.5">
+<header style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding: 0 40px; min-height: 64px; background: #FFFFFF; border-bottom: 1px solid #E1E4EA">
+<a href="Main.dc.html" style="font-weight: 800; font-size: 20px; text-decoration: none; letter-spacing: -0.02em">VVS</a>
+<nav style="display: flex; align-items: center; gap: 28px; font-weight: 500">
+<a href="Main.dc.html" style="text-decoration: none; padding: 12px 0; color: #4A5160">공연</a>
+<a href="Done.dc.html" style="text-decoration: none; padding: 12px 0; color: #4A5160">내 예매</a>
+<a href="Login.dc.html" style="text-decoration: none; padding: 10px 18px; border: 1px solid #C9CED8; border-radius: 8px; background: #FFFFFF">로그인</a>
+</nav>
+</header>
+
+<main style="max-width: 1200px; margin: 0 auto; padding: 40px 40px 48px; box-sizing: border-box; display: flex; flex-wrap: wrap; gap: 32px; align-items: flex-start">
+
+<section style="flex: 1 1 380px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+<h1 style="margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em">AI 좌석 추천은 어느 화면에서든 열려요</h1>
+<p style="margin: 0; color: #4A5160">오른쪽 아래 버튼을 누르면 보던 화면 위에 이 창이 떠요. 예매 확인 화면에서는 숨겨요(자리를 잡아 둔 동안 다른 데로 빠지지 않게).</p>
+<div style="background: #FFFFFF; border: 1px solid #E1E4EA; border-radius: 14px; overflow-x: auto">
+<table style="width: 100%; border-collapse: collapse; font-size: 14px">
+<thead><tr style="text-align: left; color: #4A5160"><th style="padding: 10px 16px; font-weight: 500; border-bottom: 1px solid #E1E4EA">연 화면</th><th style="padding: 10px 16px; font-weight: 500; border-bottom: 1px solid #E1E4EA">챗봇이 하는 일</th></tr></thead>
+<tbody>
+<tr><td style="padding: 9px 16px; font-weight: 700; border-bottom: 1px solid #EEF0F4; white-space: nowrap">공연 목록 · 상세</td><td style="padding: 9px 16px; border-bottom: 1px solid #EEF0F4">회차부터 물어요. 회차 선택 칩을 보여 줘요.</td></tr>
+<tr><td style="padding: 9px 16px; font-weight: 700; border-bottom: 1px solid #EEF0F4; white-space: nowrap">좌석 고르기</td><td style="padding: 9px 16px; border-bottom: 1px solid #EEF0F4">바로 추천하고, 추천 자리를 배치도에 표시해요.</td></tr>
+<tr><td style="padding: 9px 16px; font-weight: 700; border-bottom: 1px solid #EEF0F4; white-space: nowrap">3D 시야 (1명)</td><td style="padding: 9px 16px; border-bottom: 1px solid #EEF0F4">"비교에 추가"로 지금 보는 자리와 나란히 비교해요.</td></tr>
+<tr><td style="padding: 9px 16px; font-weight: 700; border-bottom: 1px solid #EEF0F4; white-space: nowrap">3D 시야 (2~4명)</td><td style="padding: 9px 16px; border-bottom: 1px solid #EEF0F4">여러 자리 추천은 준비 중이라고 안내해요.</td></tr>
+<tr><td style="padding: 9px 16px; font-weight: 700; white-space: nowrap">예매 확인</td><td style="padding: 9px 16px">버튼을 숨겨요.</td></tr>
+</tbody>
+</table>
+</div>
+<p style="margin: 0; font-size: 13px; color: #4A5160">AI는 문장에서 조건(키, 거리 선호, 통로, 정면, 최대 가격)만 뽑고, 자리 순위와 이유의 숫자는 서버가 지금 남은 자리로 계산해요.</p>
+</section>
+
+<section role="dialog" aria-label="AI 좌석 추천" style="flex: 0 1 420px; min-width: 0; display: flex; flex-direction: column; background: #FFFFFF; border: 1px solid #C9CED8; border-radius: 16px; overflow: hidden; box-shadow: 0 12px 32px rgba(20, 23, 31, 0.18)">
+<div style="display: flex; align-items: center; justify-content: space-between; padding: 8px 8px 8px 18px; background: #2B55B0; color: #FFFFFF">
+<span style="font-weight: 700">AI 좌석 추천</span>
+<a href="Seats.dc.html" aria-label="챗봇 닫기" style="width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M3 3l10 10M13 3L3 13" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/></svg></a>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 12px; padding: 16px; min-height: 420px; background: #F7F8FA">
+<p style="margin: 0; align-self: flex-start; max-width: 88%; padding: 10px 14px; border-radius: 4px 14px 14px 14px; background: #FFFFFF; border: 1px solid #E1E4EA; font-size: 14px">키, 원하는 자리(배우 가까이, 통로 쪽, 정면 등), 예산을 알려 주시면 지금 남은 자리에서 골라 드려요.</p>
+
+<sc-if value="{{ sent }}" hint-placeholder-val="{{ false }}">
+<p style="margin: 0; align-self: flex-end; max-width: 88%; padding: 10px 14px; border-radius: 14px 4px 14px 14px; background: #2B55B0; color: #FFFFFF; font-size: 14px">키 183이고 배우 표정 가까이 보고 싶어요. 10만 원 이하요</p>
+</sc-if>
+
+<sc-if value="{{ showResult }}" hint-placeholder-val="{{ false }}">
+<p style="margin: 0; align-self: flex-start; max-width: 88%; padding: 10px 14px; border-radius: 4px 14px 14px 14px; background: #FFFFFF; border: 1px solid #E1E4EA; font-size: 14px">키 183cm 기준으로, 10만 원 이하에서 가까운 자리를 찾았어요.</p>
+
+<div style="display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; background: #FFFFFF; border: 1px solid #C9CED8; border-radius: 12px; font-size: 14px">
+<span style="display: flex; align-items: baseline; justify-content: space-between; gap: 8px"><span style="font-weight: 700">1. 1층 A구역 4열 6번</span><span style="color: #4A5160; font-size: 13px">R석 88,000원</span></span>
+<span>무대까지 13.8m · 앞사람 머리 위 여유 26mm</span>
+<span style="color: #7A4A00">주의: 고개를 오른쪽으로 24° 돌려야 해요</span>
+<span style="display: flex; gap: 8px; margin-top: 4px">
+<a href="Compare.dc.html" style="flex: 1 1 0; display: flex; align-items: center; justify-content: center; min-height: 44px; border-radius: 8px; background: #14171F; color: #FFFFFF; font-weight: 700; text-decoration: none">시야 보기</a>
+<a href="Compare.dc.html" style="flex: 1 1 0; display: flex; align-items: center; justify-content: center; min-height: 44px; border-radius: 8px; background: #FFFFFF; border: 1px solid #8A92A2; font-weight: 700; text-decoration: none">비교에 추가</a>
+</span>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; background: #FFFFFF; border: 1px solid #C9CED8; border-radius: 12px; font-size: 14px">
+<span style="display: flex; align-items: baseline; justify-content: space-between; gap: 8px"><span style="font-weight: 700">2. 1층 B구역 16열 22번</span><span style="color: #4A5160; font-size: 13px">R석 88,000원</span></span>
+<span>정면 · 가림 없음 · 앞사람 머리 위 여유 128mm</span>
+<span style="display: flex; gap: 8px; margin-top: 4px">
+<a href="Compare.dc.html" style="flex: 1 1 0; display: flex; align-items: center; justify-content: center; min-height: 44px; border-radius: 8px; background: #14171F; color: #FFFFFF; font-weight: 700; text-decoration: none">시야 보기</a>
+<a href="Compare.dc.html" style="flex: 1 1 0; display: flex; align-items: center; justify-content: center; min-height: 44px; border-radius: 8px; background: #FFFFFF; border: 1px solid #8A92A2; font-weight: 700; text-decoration: none">비교에 추가</a>
+</span>
+</div>
+</sc-if>
+
+<sc-if value="{{ showFallback }}" hint-placeholder-val="{{ false }}">
+<p style="margin: 0; align-self: flex-start; max-width: 88%; padding: 10px 14px; border-radius: 4px 14px 14px 14px; background: #FFF6E0; border: 1px solid #E3C98B; color: #5A4A1E; font-size: 14px">AI 응답이 늦어요. 조건을 직접 골라서 찾을 수 있어요.</p>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 14px; background: #FFFFFF; border: 1px solid #C9CED8; border-radius: 12px; font-size: 13px">
+<div style="display: flex; flex-direction: column; gap: 4px"><label for="fb-height" style="font-weight: 500">키 (cm)</label><input id="fb-height" type="number" min="120" max="220" placeholder="170" style="height: 44px; padding: 0 10px; font: inherit; border: 1px solid #8A92A2; border-radius: 8px; box-sizing: border-box; width: 100%"></div>
+<div style="display: flex; flex-direction: column; gap: 4px"><label for="fb-price" style="font-weight: 500">최대 가격 (원)</label><input id="fb-price" type="number" min="0" step="1000" placeholder="100000" style="height: 44px; padding: 0 10px; font: inherit; border: 1px solid #8A92A2; border-radius: 8px; box-sizing: border-box; width: 100%"></div>
+<div style="grid-column: 1 / -1; display: flex; flex-direction: column; gap: 4px"><label for="fb-distance" style="font-weight: 500">거리 선호</label><select id="fb-distance" style="height: 44px; padding: 0 10px; font: inherit; border: 1px solid #8A92A2; border-radius: 8px; background: #FFFFFF"><option>상관없음</option><option>배우 표정을 가까이</option><option>무대 전체 구도</option></select></div>
+<label style="display: inline-flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer"><input type="checkbox" style="width: 18px; height: 18px; accent-color: #14171F">통로 쪽</label>
+<label style="display: inline-flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer"><input type="checkbox" style="width: 18px; height: 18px; accent-color: #14171F">정면 선호</label>
+<button type="button" style="grid-column: 1 / -1; min-height: 44px; border: 0; border-radius: 8px; background: #14171F; color: #FFFFFF; font: inherit; font-weight: 700; cursor: pointer">이 조건으로 찾기</button>
+</div>
+</sc-if>
+</div>
+
+<div style="display: flex; gap: 8px; padding: 12px; border-top: 1px solid #E1E4EA">
+<label for="chat-input" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)">메시지</label>
+<input id="chat-input" type="text" placeholder="예: 키 183이고 배우 표정 가까이요. 10만 원 이하" style="flex: 1 1 0; min-width: 0; height: 48px; padding: 0 14px; font: inherit; font-size: 14px; border: 1px solid #8A92A2; border-radius: 10px; box-sizing: border-box">
+<button type="button" onClick="{{ send }}" style="min-height: 48px; padding: 0 18px; border: 0; border-radius: 10px; background: #14171F; color: #FFFFFF; font: inherit; font-weight: 700; cursor: pointer">보내기</button>
+</div>
+</section>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"showResult":{"editor":"boolean","default":true,"section":"상태 미리 보기"},"showError":{"editor":"boolean","default":false,"section":"상태 미리 보기"},"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+renderVals() {
+const st = this.state || {};
+const err = !!(this.props.showError ?? false);
+const sent = st.sent === undefined ? !!(this.props.showResult ?? true) : !!st.sent;
+return {
+sent,
+showResult: sent && !err,
+showFallback: sent && err,
+send: () => this.setState({ sent: true })
+};
+}
+}
+</script>
+</body>
+</html>

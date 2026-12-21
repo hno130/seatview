@@ -1,0 +1,59 @@
+/* 목업에서 뽑은 디자인 토큰. 컴포넌트는 이 변수만 쓴다. */
+:root {
+  --color-page: #f4f5f7;
+  --color-card: #ffffff;
+  --color-soft: #f7f8fa;
+  --color-text: #14171f;
+  --color-text-sub: #4a5160;
+  --color-border: #e1e4ea;
+  --color-border-strong: #8a92a2;
+  --color-border-nav: #c9ced8;
+  --color-divider: #eef0f4;
+
+  --color-primary: #14171f;
+  --color-on-primary: #ffffff;
+  --color-disabled: #d5d9e0;
+  --color-on-disabled: #4a5160;
+
+  --color-a: #c2571a;
+  --color-a-button: #b04e16;
+  --color-a-text: #9a4312;
+  --color-b: #2f5fc4;
+  --color-b-button: #2b55b0;
+  --color-b-text: #1f4aa8;
+
+  --seat-free-bg: #ffffff;
+  --seat-free-border: #7c8494;
+  --seat-sold: #c3c8d2;
+  --seat-held: #e3c98b;
+  --seat-ai-bg: #cfebd9;
+  --seat-ai-border: #1e6b3f;
+  --seat-wheel-bg: #dce6f5;
+  --seat-wheel-border: #4a6fb3;
+
+  --color-success-bg: #e7f4ec;
+  --color-success-border: #a9d5ba;
+  --color-success-text: #1e6b3f;
+  --color-warn-bg: #fff6e0;
+  --color-warn-border: #e3c98b;
+  --color-warn-text: #5a4a1e;
+  --color-info-bg: #eef3fc;
+  --color-info-border: #bfd0f0;
+  --color-info-text: #33415c;
+  --color-danger: #a3261b;
+  --color-ai: #2b55b0;
+  --color-pill-blue-bg: #e6eefb;
+  --color-pill-gray-bg: #eceef2;
+
+  --radius-input: 8px;
+  --radius-button: 10px;
+  --radius-card: 14px;
+  --radius-card-sm: 12px;
+  --radius-popup: 16px;
+  --radius-pill: 999px;
+
+  --font-family: 'Noto Sans KR', system-ui, sans-serif;
+  --shadow-float: 0 6px 18px rgba(20, 23, 31, 0.25);
+  --shadow-popup: 0 12px 32px rgba(20, 23, 31, 0.18);
+  --overlay: rgba(20, 23, 31, 0.6);
+}
