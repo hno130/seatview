@@ -25,4 +25,5 @@ public class SeatCompareResponse {
 	private BigDecimal headTurnDeg;
 	private BigDecimal pitchDeg;
 	private BigDecimal visibility;
+	private BigDecimal clearanceCm;
 }
