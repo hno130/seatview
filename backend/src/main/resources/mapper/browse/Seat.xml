@@ -17,7 +17,7 @@
 	<select id="findCompareSeats" resultType="com.ssafy.seatview.browse.dto.SeatCompareResponse">
 	  SELECT ss.schedule_seat_id, s.seat_id, s.seat_code, s.floor, s.section,
 	         s.row_label, s.seat_number, s.kind,
-	         s.distance_m, s.head_turn_deg, s.pitch_deg, s.visibility,
+	         s.distance_m, s.head_turn_deg, s.pitch_deg, s.visibility, s.clearance_cm,
 	         pg.name AS grade_name, pg.price,
 	         CASE WHEN ss.status = 'HELD' AND ss.held_until &lt; NOW()
 	              THEN 'AVAILABLE' ELSE ss.status END AS status

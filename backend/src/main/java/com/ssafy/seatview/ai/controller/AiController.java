@@ -30,17 +30,4 @@ public class AiController {
 	public AiChatResponse recommend(@RequestBody @Valid AiChatRequest request) {
 		return aiRecommendService.chat(request);
 	}
-
-	/** [테스트용, PR 전에 지움] AI 없이 조건만으로 추천 */
-	@PostMapping("/candidates")
-	public List<SeatRecommendation> candidates(@RequestParam("scheduleId") Long scheduleId,
-	                                           @RequestBody SeatPreference pref) {
-		return aiRecommendService.recommend(scheduleId, pref);
-	}
-
-	/** [테스트용, PR 전에 지움] ① 조건 뽑기만 */
-	@PostMapping("/preference")
-	public PreferenceExtractor.Result preference(@RequestBody @Valid AiChatRequest request) {
-		return preferenceExtractor.extract(request.getMessage(), request.getHistory());
-	}
 }
