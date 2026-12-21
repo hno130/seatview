@@ -17,7 +17,7 @@ const props = defineProps({
   lockedCodes: { type: Array, default: () => [] },
   /** 주황색 자리를 부르는 이름: S03은 "고른 자리", 팝업은 "지금 보고 있는 A 자리" */
   pickedLabel: { type: String, default: '고른 자리' },
-  /** md: 14px 칸(S03), sm: 12px 칸(팝업) */
+  /** md: 큰 판(S03), sm: 작은 판(팝업). 좌석 칸 크기는 좌석 간격에 맞춰 정해진다 */
   size: { type: String, default: 'md' },
 });
 const emit = defineEmits(['pick']);
@@ -50,6 +50,30 @@ const items = computed(() => {
   });
 });
 
+// 좌석 크기: 같은 열 이웃 좌석 간격(중앙값)의 80%. 판 너비에 대한 비율이라 판이 커지고 작아져도 겹치지 않는다.
+const PLANE_ASPECT = 4 / 3;
+const seatWidth = computed(() => {
+  const rows = new Map();
+  for (const seat of props.layout) {
+    const { floor, section, row, number, wheelchair } = parseSeatCode(seat.seatCode);
+    if (wheelchair) continue;
+    const key = `${floor}-${section}-${row}`;
+    if (!rows.has(key)) rows.set(key, []);
+    rows.get(key).push({ number, x: seat.x * PLANE_ASPECT, y: seat.y });
+  }
+  const gaps = [];
+  for (const row of rows.values()) {
+    row.sort((p, q) => p.number - q.number);
+    for (let i = 1; i < row.length; i += 1) {
+      if (row[i].number - row[i - 1].number === 1) gaps.push(Math.hypot(row[i].x - row[i - 1].x, row[i].y - row[i - 1].y));
+    }
+  }
+  if (!gaps.length) return null;
+  gaps.sort((p, q) => p - q);
+  const pitch = gaps[Math.floor(gaps.length / 2)] / PLANE_ASPECT; // 판 너비에 대한 비율
+  return `${(pitch * 0.8 * 100).toFixed(3)}%`;
+});
+
 // 구역 이름은 그 구역 좌석들의 가운데 위에 둔다.
 const sectionLabels = computed(() => {
   const groups = new Map();
@@ -74,7 +98,7 @@ const sectionLabels = computed(() => {
   <div class="scroll">
     <div class="map" :class="`map--${size}`">
       <div class="stage">무대</div>
-      <div class="plane">
+      <div class="plane" :style="seatWidth ? { '--seat-size': seatWidth } : null">
         <span v-for="label in sectionLabels" :key="label.key" class="section" :style="label.style">{{ label.text }}</span>
         <template v-for="seat in items" :key="seat.seatCode">
           <span v-if="seat.wheelchair" class="seat seat--wheel" role="img" :aria-label="seat.name" :title="seat.name" :style="seat.style" />
@@ -147,7 +171,8 @@ const sectionLabels = computed(() => {
 .seat {
   position: absolute;
   width: var(--seat-size);
-  height: var(--seat-size);
+  height: auto;
+  aspect-ratio: 1;   /* 너비가 판에 대한 %라서 높이는 비율로 맞춘다 */
   padding: 0;
   transform: translate(-50%, -50%);
   border-radius: 3px;

@@ -1,0 +1,371 @@
+// 고정 응답. 실제 API 함수와 이름·인자·응답 모양이 같다.
+// - npm run dev:mock 이면 모든 API가 여기로 온다.
+// - 백엔드에 아직 없는 예매 API 네 개(api/bookings.js)는 항상 여기로 온다.
+import { ApiError, tokenStorage, USE_MOCK, notifyUnauthorized } from '../http';
+import { session } from '@/utils/storage';
+import { MOCK_SEATS, MOCK_SEAT_BY_CODE, MOCK_SEAT_BY_ID } from './venue';
+
+const HOLD_SECONDS = 300;
+const MAX_HOLD = 4;
+const STORE_KEY = 'vvs.mock';
+const PRICES = { VIP: 110000, R: 88000, S: 55000 };
+
+const delay = (value, ms = 180) => new Promise((resolve) => setTimeout(() => resolve(value), ms));
+const fail = (status, code, message, seatCodes = null) => {
+  throw new ApiError({ status, code, message, seatCodes });
+};
+const iso = (date) => {
+  const p = (n) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${p(date.getMonth() + 1)}-${p(date.getDate())}T${p(date.getHours())}:${p(date.getMinutes())}:${p(date.getSeconds())}`;
+};
+const daysFromNow = (days, hour) => {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  d.setHours(hour, 0, 0, 0);
+  return d;
+};
+
+// ---- 저장소 (새로 고침해도 남도록 sessionStorage) ----
+function load() {
+  try {
+    return JSON.parse(session.get(STORE_KEY)) ?? {};
+  } catch {
+    return {};
+  }
+}
+const db = { members: [], seatStates: {}, reservations: [], nextReservationId: 345, ...load() };
+if (!db.members.length) {
+  db.members.push({ memberId: 1, email: 'demo@example.com', name: '김시연', password: 'password1' });
+}
+const save = () => session.set(STORE_KEY, JSON.stringify(db));
+
+// ---- 공연 ----
+const PERFORMANCES = [
+  { performanceId: 1, title: '뮤지컬 〈여름밤의 왈츠〉', runningMinutes: 150, description: '시연용으로 만든 가짜 공연이에요. 소개 글이 들어갈 자리예요.' },
+  { performanceId: 2, title: '겨울 어쿠스틱 라이브', runningMinutes: 120, description: '시연용으로 만든 가짜 공연이에요.' },
+  { performanceId: 3, title: '연극 〈세 번째 초인종〉', runningMinutes: 100, description: '시연용으로 만든 가짜 공연이에요.' },
+];
+const SCHEDULES = [
+  { scheduleId: 12, performanceId: 1, startAt: daysFromNow(7, 14), bookingOpenAt: daysFromNow(-7, 10) },
+  { scheduleId: 13, performanceId: 1, startAt: daysFromNow(7, 19), bookingOpenAt: daysFromNow(-7, 10) },
+  { scheduleId: 14, performanceId: 1, startAt: daysFromNow(14, 14), bookingOpenAt: daysFromNow(4, 10) },
+  { scheduleId: 21, performanceId: 2, startAt: daysFromNow(20, 19), bookingOpenAt: daysFromNow(5, 10) },
+  { scheduleId: 31, performanceId: 3, startAt: daysFromNow(3, 19), bookingOpenAt: daysFromNow(-10, 10), soldOut: true },
+];
+const findSchedule = (scheduleId) => {
+  const schedule = SCHEDULES.find((s) => s.scheduleId === Number(scheduleId));
+  if (!schedule) fail(404, 'NOT_FOUND', '해당 회차는 존재하지 않습니다.');
+  return schedule;
+};
+
+// ---- 좌석 상태 ----
+function baseStatus(schedule, seat) {
+  if (schedule.soldOut) return 'SOLD';
+  if (schedule.scheduleId === 13) return 'AVAILABLE';
+  const n = seat.seatId * 7 + schedule.scheduleId * 13;
+  if (n % 11 === 0) return 'SOLD';
+  if (n % 29 === 0) return 'HELD';
+  return 'AVAILABLE';
+}
+function seatState(schedule, seat) {
+  const own = db.seatStates[schedule.scheduleId]?.[seat.seatCode];
+  if (own) {
+    if (own.status === 'HELD' && new Date(own.heldUntil) < new Date()) return 'AVAILABLE';
+    return own.status;
+  }
+  return baseStatus(schedule, seat);
+}
+function setSeatState(scheduleId, seatCode, state) {
+  db.seatStates[scheduleId] ??= {};
+  if (state) db.seatStates[scheduleId][seatCode] = state;
+  else delete db.seatStates[scheduleId][seatCode];
+}
+const remaining = (schedule) =>
+  MOCK_SEATS.filter((seat) => seatState(schedule, seat) === 'AVAILABLE').length;
+const isOpen = (s) => s.bookingOpenAt <= new Date() && s.startAt > new Date();
+
+export async function fetchPerformances() {
+  return delay(
+    PERFORMANCES.map((p) => {
+      const schedules = SCHEDULES.filter((s) => s.performanceId === p.performanceId);
+      const open = schedules.filter(isOpen);
+      const remainingSeats = open.reduce((sum, s) => sum + remaining(s), 0);
+      const upcoming = schedules.filter((s) => s.bookingOpenAt > new Date()).map((s) => s.bookingOpenAt);
+      const nextOpenAt = upcoming.length ? iso(new Date(Math.min(...upcoming))) : null;
+      let status = 'CLOSED';
+      if (open.length && remainingSeats > 0) status = 'ON_SALE';
+      else if (open.length) status = 'SOLD_OUT';
+      else if (nextOpenAt) status = 'NOT_OPEN';
+      return {
+        performanceId: p.performanceId,
+        title: p.title,
+        posterUrl: null,
+        runningMinutes: p.runningMinutes,
+        venueName: '우리금융아트홀',
+        minPrice: PRICES.S,
+        openScheduleCount: open.length,
+        remainingSeats,
+        nextOpenAt,
+        status,
+      };
+    }),
+  );
+}
+
+export async function fetchPerformance(performanceId) {
+  const p = PERFORMANCES.find((item) => item.performanceId === Number(performanceId));
+  if (!p) fail(404, 'NOT_FOUND', '요청한 정보 없음');
+  return delay({
+    ...p,
+    venueId: 1,
+    posterUrl: null,
+    venueName: '우리금융아트홀',
+    totalSeats: MOCK_SEATS.length,
+    modelUrl: '/venues/woori-art-hall.json',
+    evidenceGrade: 'A',
+  });
+}
+
+export async function fetchSchedules(performanceId) {
+  return delay(
+    SCHEDULES.filter((s) => s.performanceId === Number(performanceId)).map((s) => ({
+      scheduleId: s.scheduleId,
+      performanceId: s.performanceId,
+      startAt: iso(s.startAt),
+      bookingOpenAt: iso(s.bookingOpenAt),
+      remainingSeats: remaining(s),
+    })),
+  );
+}
+
+export async function fetchGrades(performanceId) {
+  return delay(
+    Object.entries(PRICES).map(([name, price], i) => ({ gradeId: i + 1, performanceId: Number(performanceId), name, price })),
+  );
+}
+
+function seatRow(schedule, seat) {
+  return {
+    seatId: seat.seatId,
+    seatCode: seat.seatCode,
+    floor: seat.floor,
+    section: seat.section,
+    rowLabel: seat.rowLabel,
+    seatNumber: seat.seatNumber,
+    kind: seat.kind,
+    scheduleSeatId: schedule.scheduleId * 10000 + seat.seatId,
+    gradeName: seat.gradeName,
+    status: seatState(schedule, seat),
+    price: PRICES[seat.gradeName],
+  };
+}
+
+export async function fetchSeats(scheduleId) {
+  const schedule = findSchedule(scheduleId);
+  return delay(MOCK_SEATS.map((seat) => seatRow(schedule, seat)));
+}
+
+function metricRow(schedule, seat) {
+  const { distanceM, headTurnDeg, pitchDeg, visibility, clearanceCm } = seat;
+  return { ...seatRow(schedule, seat), distanceM, headTurnDeg, pitchDeg, visibility, clearanceCm };
+}
+
+export async function fetchSeatComparison(scheduleId, seatIds) {
+  const schedule = findSchedule(scheduleId);
+  return delay(
+    seatIds.map((id) => MOCK_SEAT_BY_ID.get(Number(id))).filter(Boolean).map((seat) => metricRow(schedule, seat)),
+  );
+}
+
+// ---- 회원 ----
+const tokenOf = (member) => `mock-token-${member.memberId}`;
+const toMember = ({ memberId, email, name }) => ({ memberId, email, name });
+
+/** 고정 응답에서 로그인한 회원 번호. 전체 고정 응답 모드에서만 토큰을 검사한다. */
+function requireMemberId() {
+  const token = tokenStorage.get();
+  if (!token) {
+    notifyUnauthorized();
+    fail(401, 'UNAUTHORIZED', '로그인이 필요해요.');
+  }
+  const match = /^mock-token-(\d+)$/.exec(token);
+  return match ? Number(match[1]) : 0;
+}
+
+export async function login({ email, password }) {
+  await delay();
+  const member = db.members.find((m) => m.email === email && m.password === password);
+  if (!member) fail(401, 'LOGIN_FAILED', '이메일 또는 비밀번호 불일치');
+  return { accessToken: tokenOf(member), member: toMember(member) };
+}
+
+export async function signup({ email, name, password }) {
+  await delay();
+  if (db.members.some((m) => m.email === email)) fail(409, 'DUPLICATE_EMAIL', '이메일 중복');
+  const member = { memberId: db.members.length + 1, email, name, password };
+  db.members.push(member);
+  save();
+  return { accessToken: tokenOf(member), member: toMember(member) };
+}
+
+// ---- 선점과 예매 ----
+export async function holdSeats(scheduleId, seatCodes) {
+  await delay();
+  const memberId = requireMemberId();
+  const schedule = findSchedule(scheduleId);
+  const codes = [...new Set(seatCodes)];
+  if (new Date() < schedule.bookingOpenAt) fail(409, 'BOOKING_NOT_OPEN', '예매 오픈 전');
+  if (new Date() > schedule.startAt) fail(409, 'BOOKING_CLOSED', '예매 종료');
+  const missing = codes.filter((code) => !MOCK_SEAT_BY_CODE.has(code));
+  if (missing.length) fail(404, 'NOT_FOUND', '존재하지 않는 좌석입니다', missing);
+  const mine = Object.values(db.seatStates[schedule.scheduleId] ?? {}).filter(
+    (s) => s.status === 'HELD' && s.memberId === memberId && new Date(s.heldUntil) >= new Date(),
+  ).length;
+  if (mine + codes.length > MAX_HOLD) fail(409, 'HOLD_LIMIT_EXCEEDED', '선점 가능 좌석 수 초과');
+  const taken = codes.filter((code) => seatState(schedule, MOCK_SEAT_BY_CODE.get(code)) !== 'AVAILABLE');
+  if (taken.length) fail(409, 'SEAT_UNAVAILABLE', '이미 선점된 좌석', taken);
+
+  const heldUntil = iso(new Date(Date.now() + HOLD_SECONDS * 1000));
+  const reservationId = db.nextReservationId;
+  db.nextReservationId += 1;
+  codes.forEach((code) => setSeatState(schedule.scheduleId, code, { status: 'HELD', heldUntil, memberId, reservationId }));
+  const seats = codes.map((code) => {
+    const seat = MOCK_SEAT_BY_CODE.get(code);
+    return {
+      seatCode: seat.seatCode,
+      floor: seat.floor,
+      section: seat.section,
+      rowLabel: seat.rowLabel,
+      seatNumber: seat.seatNumber,
+      gradeName: seat.gradeName,
+      price: PRICES[seat.gradeName],
+    };
+  });
+  const totalPrice = seats.reduce((sum, seat) => sum + seat.price, 0);
+  const performance = PERFORMANCES.find((item) => item.performanceId === schedule.performanceId);
+  db.reservations.unshift({
+    reservationId,
+    memberId,
+    scheduleId: schedule.scheduleId,
+    status: 'PENDING',
+    performanceTitle: performance.title,
+    venueName: '우리금융아트홀',
+    startAt: iso(schedule.startAt),
+    expiresAt: heldUntil,
+    totalPrice,
+    seats,
+  });
+  save();
+  return { reservationId, seatCodes: codes, totalPrice, heldUntil };
+}
+
+// 백엔드의 ReservationResponse와 같은 모양. 선점 시간이 지난 PENDING은 EXPIRED로 보인다.
+function toReservation(r) {
+  const status = r.status === 'PENDING' && new Date(r.expiresAt) < new Date() ? 'EXPIRED' : r.status;
+  const { reservationId, performanceTitle, venueName, startAt, expiresAt, totalPrice, seats } = r;
+  return { reservationId, status, performanceTitle, venueName, startAt, expiresAt, totalPrice, seats };
+}
+function findMine(reservationId) {
+  const memberId = requireMemberId();
+  const reservation = db.reservations.find((r) => r.reservationId === Number(reservationId));
+  if (!reservation) fail(404, 'NOT_FOUND', '존재하지 않는 예매정보');
+  if (reservation.memberId !== memberId) fail(403, 'FORBIDDEN', '예매한 회원과 정보 일치하지 않음');
+  return reservation;
+}
+
+export async function fetchReservation(reservationId) {
+  await delay();
+  return toReservation(findMine(reservationId));
+}
+
+export async function confirmPayment(reservationId) {
+  await delay();
+  const reservation = findMine(reservationId);
+  if (reservation.status !== 'PENDING') fail(409, 'ALREADY_PROCESSED', '이미 처리된 예매');
+  if (new Date(reservation.expiresAt) < new Date()) fail(409, 'HOLD_EXPIRED', '선점 시간 만료');
+  reservation.status = 'CONFIRMED';
+  reservation.seats.forEach((s) => setSeatState(reservation.scheduleId, s.seatCode, { status: 'SOLD', reservationId: reservation.reservationId }));
+  save();
+  return toReservation(reservation);
+}
+
+export async function fetchMyReservations() {
+  await delay();
+  const memberId = requireMemberId();
+  return db.reservations.filter((r) => r.memberId === memberId).map(toReservation);
+}
+
+export async function cancelReservation(reservationId) {
+  await delay();
+  const reservation = findMine(reservationId);
+  if (reservation.status === 'CANCELLED') return;
+  const expired = reservation.status === 'PENDING' && new Date(reservation.expiresAt) < new Date();
+  if (!expired) reservation.seats.forEach((s) => setSeatState(reservation.scheduleId, s.seatCode, null));
+  reservation.status = 'CANCELLED';
+  save();
+}
+
+// ---- AI 좌석 추천 ----
+export async function requestRecommendation({ scheduleId, message }) {
+  await delay(null, 600);
+  const budget = /(\d+)\s*만\s*원?/.exec(message);
+  const count = /(\d)\s*(명|석|자리)/.exec(message);
+  const understood = {
+    budgetMax: budget ? Number(budget[1]) * 10000 : null,
+    count: count ? Math.min(4, Math.max(1, Number(count[1]))) : 1,
+    priority: /가까/.test(message) ? 'CLOSE' : /정면|가운데/.test(message) ? 'CENTER' : 'BALANCED',
+  };
+  if (!scheduleId) {
+    return {
+      reply: '먼저 공연과 회차를 골라 주세요. 그 회차의 빈 좌석 중에서 추천해 드릴게요.',
+      understood,
+      recommendations: [],
+      fallback: false,
+    };
+  }
+  const schedule = findSchedule(scheduleId);
+  const score = (s) =>
+    understood.priority === 'CLOSE' ? s.distanceM : Math.abs(s.headTurnDeg) * 0.6 + s.distanceM * 0.4;
+  const picked = [];
+  const usedRows = new Set();
+  const candidates = MOCK_SEATS.filter(
+    (s) =>
+      s.kind === 'NORMAL' &&
+      seatState(schedule, s) === 'AVAILABLE' &&
+      (!understood.budgetMax || PRICES[s.gradeName] <= understood.budgetMax),
+  ).sort((a, b) => score(a) - score(b));
+  for (const seat of candidates) {
+    if (picked.length === 3) break;
+    const rowKey = `${seat.floor}-${seat.section}-${seat.rowLabel}`;
+    if (usedRows.has(rowKey)) continue;
+    const group = [seat];
+    for (let i = 1; i < understood.count; i += 1) {
+      const next = MOCK_SEAT_BY_CODE.get(seat.seatCode.replace(/\d+$/, String(seat.seatNumber + i).padStart(2, '0')));
+      if (next && seatState(schedule, next) === 'AVAILABLE') group.push(next);
+    }
+    if (group.length !== understood.count) continue;
+    usedRows.add(rowKey);
+    picked.push(group);
+  }
+  const recommendations = picked.map((group, i) => {
+    const first = group[0];
+    const last = group[group.length - 1];
+    const numbers = group.length === 1 ? `${first.seatNumber}번` : `${first.seatNumber}~${last.seatNumber}번`;
+    return {
+      rank: i + 1,
+      label: `${first.floor.replace('F', '층')} ${first.section}구역 ${first.rowLabel}열 ${numbers}`,
+      seatIds: group.map((s) => s.seatId),
+      totalPrice: group.reduce((sum, s) => sum + PRICES[s.gradeName], 0),
+      reason: understood.priority === 'CLOSE' ? '무대와 가까워서 배우 표정이 잘 보여요.' : '정면에 가깝고 가림이 적어요.',
+      seats: group.map((s) => metricRow(schedule, s)),
+    };
+  });
+  return {
+    reply: recommendations.length
+      ? '지금 남은 자리에서 조건에 맞는 자리를 찾았어요.'
+      : '조건에 맞는 빈 자리를 찾지 못했어요. 조건을 바꿔서 다시 물어봐 주세요.',
+    understood,
+    recommendations,
+    fallback: false,
+  };
+}

@@ -39,10 +39,13 @@ async function loadEnvironment(modelUrl) {
 const cache = new Map();
 
 /**
- * 2D 배치도 좌표(0~1). 생성기의 seat.map은 실제 평면도라 2층(발코니)이 1층 뒤쪽 위에 겹친다.
- * 배치도에서는 2층을 1층 아래로 내려 따로 보여 주고, 좌석이 판(가로 4 : 세로 3)을 가득 채우게 늘린다(가로세로 비율은 유지).
+ * 2D 배치도 좌표(0~1, 판은 가로 4 : 세로 3).
+ * - 생성기의 seat.map은 실제 평면도라 2층(발코니)이 1층 뒤쪽 위에 겹친다. 배치도에서는 2층을 1층 아래로 내려 따로 보여 준다.
+ * - 객석은 세로(무대에서 뒤쪽)로 길어서 그대로 줄이면 좌석이 겹친다. 그래서 세로만 눌러 판을 채우되,
+ *   열 간격이 좌석 간격의 1.1배보다 좁아지지 않게 한다. 좌석이 판 너비를 최대한 쓰게 되어 옆 좌석과도 안 겹친다.
  */
-function seatMapLayout(seats, { planeAspect = 4 / 3, margin = 0.04, floorGap = 0.05 } = {}) {
+function seatMapLayout(generated, { planeAspect = 4 / 3, margin = 0.04, floorGap = 0.05, minRowRatio = 1.1 } = {}) {
+  const seats = generated.seats;
   const upper = seats.filter((seat) => seat.floor === '2F');
   const lower = seats.filter((seat) => seat.floor !== '2F');
   const lowerBottom = lower.length ? Math.max(...lower.map((seat) => seat.map.y)) : 0;
@@ -52,18 +55,46 @@ function seatMapLayout(seats, { planeAspect = 4 / 3, margin = 0.04, floorGap = 0
     x: seat.map.x,
     y: seat.floor === '2F' && lower.length ? seat.map.y - upperTop + lowerBottom + floorGap : seat.map.y,
   }));
+
+  // 같은 열 이웃 좌석 사이(좌석 간격)와 열 사이(열 간격)의 중앙값. 단위는 seat.map과 같다
+  const median = (values) => (values.length ? [...values].sort((p, q) => p - q)[Math.floor(values.length / 2)] : 0);
+  const rows = new Map();
+  for (const p of points) {
+    if (p.seat.kind === 'wheelchair') continue;
+    const key = `${p.seat.floor}-${p.seat.section}-${p.seat.row}`;
+    if (!rows.has(key)) rows.set(key, []);
+    rows.get(key).push(p);
+  }
+  const pitches = [];
+  for (const row of rows.values()) {
+    row.sort((p, q) => p.seat.number - q.seat.number);
+    for (let i = 1; i < row.length; i += 1) {
+      if (row[i].seat.number - row[i - 1].seat.number === 1) pitches.push(Math.hypot(row[i].x - row[i - 1].x, row[i].y - row[i - 1].y));
+    }
+  }
+  const mapSize = generated.mapFrame?.size || 1;
+  const seatPitch = median(pitches);
+  const rowPitch = median(seats.map((seat) => seat.rowDepth).filter(Boolean)) / mapSize;
+
   const minX = Math.min(...points.map((p) => p.x));
   const maxX = Math.max(...points.map((p) => p.x));
   const minY = Math.min(...points.map((p) => p.y));
   const maxY = Math.max(...points.map((p) => p.y));
+  const spanX = maxX - minX || 1;
+  const spanY = maxY - minY || 1;
+  // 세로 압축: 판 비율에 맞추는 값과, 열이 붙지 않는 최소값 중 큰 것(1보다 크게 늘리지는 않는다)
+  const fit = spanX / planeAspect / spanY;
+  const floorK = rowPitch > 0 && seatPitch > 0 ? (minRowRatio * seatPitch) / rowPitch : 0;
+  const squash = Math.min(1, Math.max(fit, floorK));
+
   // 판의 가로를 planeAspect, 세로를 1로 놓고 같은 배율로 맞춘다
-  const scale = Math.min((planeAspect * (1 - 2 * margin)) / (maxX - minX || 1), (1 - 2 * margin) / (maxY - minY || 1));
-  const offsetX = (planeAspect - (maxX - minX) * scale) / 2;
-  const offsetY = (1 - (maxY - minY) * scale) / 2;
+  const scale = Math.min((planeAspect * (1 - 2 * margin)) / spanX, (1 - 2 * margin) / (spanY * squash));
+  const offsetX = (planeAspect - spanX * scale) / 2;
+  const offsetY = (1 - spanY * squash * scale) / 2;
   return points.map(({ seat, x, y }) => ({
     seatCode: seat.seatCode,
     x: (offsetX + (x - minX) * scale) / planeAspect,
-    y: offsetY + (y - minY) * scale,
+    y: offsetY + (y - minY) * squash * scale,
     kind: seat.kind === 'wheelchair' ? 'WHEELCHAIR' : 'NORMAL',
   }));
 }
@@ -96,7 +127,7 @@ async function build({ modelUrl, layout }) {
       loadRealisticKit ? loadEnvironment(modelUrl) : null,
     ]);
     return {
-      layout: seatMapLayout(generated.seats),
+      layout: seatMapLayout(generated),
       generated,
       sceneKit,
       realisticKit,   // 실사 화면(three/realistic.js). 없으면 기본 화면
