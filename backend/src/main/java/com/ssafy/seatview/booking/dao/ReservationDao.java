@@ -38,4 +38,15 @@ public interface ReservationDao {
     
     void unsellSeats(@Param("reservationId") Long reservationId,
     				 @Param("memberId") Long memberId);
+    
+ 
+    int sellSeats(@Param("reservationId") Long reservationId, 
+    			  @Param("memberId") Long memberId,
+                  @Param("expiresAt") LocalDateTime expiresAt);
+    
+    int countSeats(@Param("reservationId") Long reservationId);
+    
+    int markPaid(@Param("reservationId") Long reservationId, 
+    			 @Param("now") LocalDateTime now);
+    
 }

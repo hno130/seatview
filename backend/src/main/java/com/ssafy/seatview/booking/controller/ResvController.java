@@ -5,6 +5,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -36,5 +37,13 @@ public class ResvController {
 											   @AuthenticationPrincipal Long memberId){
 		rService.cancelReservation(reservationId, memberId);
 		return ResponseEntity.ok("삭제완료");
+	}
+	
+	@Operation(summary = "결제 확정")
+	@PostMapping("/{reservationId}/pay")
+	public ResponseEntity<ReservationResponse> pay(@PathVariable Long reservationId,
+	                                               @AuthenticationPrincipal Long memberId) {
+	    rService.pay(reservationId, memberId);
+	    return ResponseEntity.ok(rService.getReservationInfo(reservationId, memberId));   // CONFIRMED가 된 예매
 	}
 }

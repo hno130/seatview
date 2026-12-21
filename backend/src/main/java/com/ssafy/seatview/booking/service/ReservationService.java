@@ -70,4 +70,24 @@ public class ReservationService {
 		
 		rDao.deleteReservation(reservationId);
 	}
+	
+	// ReservationService
+	@Transactional
+	public void pay(Long reservationId, Long memberId) {
+	    LocalDateTime now = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS);
+
+	    Reservation r = rDao.findForUpdate(reservationId);            // 예매 행 잠금 (취소와 동시에 와도 하나씩)
+	    if (r == null) throw new BusinessException(ErrorCode.NOT_FOUND, "존재하지 않는 예매정보");
+	    if (!r.getMemberId().equals(memberId)) throw new BusinessException(ErrorCode.FORBIDDEN);
+	    if (!"PENDING".equals(r.getStatus())) throw new BusinessException(ErrorCode.ALREADY_PROCESSED);
+	    if (r.getExpiresAt().isBefore(now)) throw new BusinessException(ErrorCode.HOLD_EXPIRED);
+
+	    int sold = rDao.sellSeats(reservationId, memberId, r.getExpiresAt());
+	    if (sold != rDao.countSeats(reservationId)) {
+	        throw new BusinessException(ErrorCode.HOLD_EXPIRED);       // 일부만 팔리는 일 없이 롤백
+	    }
+	    rDao.markPaid(reservationId, now);
+	}
+	
+	
 }

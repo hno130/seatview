@@ -24,7 +24,7 @@
 		FROM schedule_seat
 		WHERE schedule_id = #{scheduleId}
 		AND	  held_by = #{memberId}
-		AND held_until >= NOW()
+		AND ((held_until >= NOW() AND status = 'HELD') OR status = 'SOLD')
 	</select>
 	
 	<!-- 선점 -->

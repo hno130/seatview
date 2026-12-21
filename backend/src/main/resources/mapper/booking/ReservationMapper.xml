@@ -103,4 +103,29 @@
        	AND ss.held_by = #{memberId}
 	</update>
 	
+	<update id = "sellSeats">
+		UPDATE schedule_seat ss
+		JOIN reservation_seat rs ON rs.schedule_seat_id = ss.schedule_seat_id
+		SET ss.status = 'SOLD',
+			ss.held_until = NULL
+		WHERE rs.reservation_id = #{reservationId}
+		AND ss.status = 'HELD'
+		AND ss.held_by = #{memberId}
+		AND ss.held_until = #{expiresAt}
+        AND ss.held_until &gt;= NOW()
+	</update>
+	
+	<!-- 현재 예매하려는 좌석 개수 => sellSeats의 결과와 비교해서 업데이트 실패여부 확인 -->
+	<select id="countSeats" resultType="int">
+    	SELECT COUNT(*) FROM reservation_seat WHERE reservation_id = #{reservationId}
+	</select>
+	
+	<update id = "markPaid">
+		UPDATE reservation
+		SET status = 'CONFIRMED',
+			confirmed_at = NOW()
+		WHERE reservation_id = #{reservationId}
+		AND status = 'PENDING'
+	</update>
+	
 </mapper>

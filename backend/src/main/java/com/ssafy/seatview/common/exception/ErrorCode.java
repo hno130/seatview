@@ -23,7 +23,8 @@ public enum ErrorCode {
     BOOKING_NOT_OPEN(HttpStatus.CONFLICT, "예매 오픈 전"),
     BOOKING_CLOSED(HttpStatus.CONFLICT, "예매 종료"),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "서버 내부 오류"),
-    NOT_IMPLEMENTED(HttpStatus.NOT_IMPLEMENTED, "기능 준비 중");
+    NOT_IMPLEMENTED(HttpStatus.NOT_IMPLEMENTED, "기능 준비 중"),
+    ALREADY_PROCESSED(HttpStatus.CONFLICT, "이미 처리된 예매");
 
     private final HttpStatus status;
     private final String message;
