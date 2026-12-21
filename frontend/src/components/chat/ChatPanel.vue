@@ -53,16 +53,16 @@ async function ask(text) {
   push({ role: 'user', kind: 'text', text: question });
   lastQuestion = question;
 
-  if ((context.value.party ?? 1) > 1) {
-    push({ role: 'assistant', kind: 'text', text: '여러 자리 추천은 준비 중이에요. 인원을 1명으로 두고 물어봐 주세요.' });
-    return;
-  }
+  // 인원을 2명 이상 골라 두었고 질문에 인원 말이 없으면, 백엔드가 연석으로 찾도록 인원을 덧붙인다
+  const party = context.value.party ?? 1;
+  const mentionsCount = /\d\s*(명|석|자리)|혼자|둘이|커플|두\s*명|세\s*명|네\s*명/.test(question);
+  const message = party > 1 && !mentionsCount ? `${question} (${party}명이 나란히)` : question;
 
   busy.value = true;
   try {
     const response = await requestRecommendation({
       scheduleId: scheduleId.value,
-      message: question.slice(0, 300),
+      message: message.slice(0, 300),
       history: previous,
       selectedSeatIds: (context.value.selectedSeatIds ?? []).slice(0, 4),
     });

@@ -36,14 +36,15 @@ src/
 | S06 예매 확인(결제 대기) | `/reservations/:reservationId/payment` |
 | S07 내 예매 | `/reservations` |
 
-## 아직 안 되는 것
+## 좌석 생성기와 3D
 
-**좌석 생성기가 저장소에 없다.** 2D 배치도와 3D 시야는 생성기(`seatview-generator`의 `src/`)로 그리게 돼 있다.
-`src/seatview/`에 폴더째 복사하고 장소 설정 JSON을 `public/`에 두면 `src/venue/venue.js`가 찾아 쓴다.
-
-- 생성기가 없으면 실제 백엔드 모드에서 S03 배치도와 S04의 3D·자리 고르기 팝업은 안내 문구만 보인다.
-- 고정 응답 모드(`dev:mock`)는 흐름 확인용 가짜 배치(`src/api/mock/venue.js`)로 배치도를 그린다. 3D는 그리지 않는다.
-- `src/venue/scene3d.js`와 `venue.js`의 생성기 호출부는 지시서의 사용 예시만 보고 썼다. 실행해 본 적이 없으니 생성기를 넣은 뒤 `service-kit/README.md`와 맞춰 봐야 한다.
+- `src/seatview/`: 좌석 생성기(`seatview-generator`의 `src/`)를 폴더째 넣어 둔 곳이다. 이 폴더를 부르는 곳은 `src/venue/`뿐이다.
+- `public/venues/woori-art-hall.json`: 장소 설정(공식 3D에서 읽은 좌석 위치 포함). 백엔드 `venue.model_url`이 이 경로를 가리킨다.
+- `public/venues/woori-art-hall.env.glb`: 실사 화면용 공식 3D(건물 + 의자, 2.2MB). 설정 JSON 옆의 같은 이름 `.env.glb`를 찾아 읽는다.
+  없거나 못 읽으면 생성기 형상에 실사 질감만 입혀 그린다.
+- S03 배치도: 생성기의 평면 좌표에서 2층(발코니)을 1층 아래로 내려 따로 보여 준다(`src/venue/venue.js`의 `seatMapLayout`).
+- S04 3D: `three/realistic.js`로 그린다. 공식 3D 건물·의자, 벨벳 질감, 무대 조명, 사람 모양 관객. 화면마다 카메라 둘레 8m 안의 의자만 자세히 그린다.
+- 생성기를 고치면(좌석 위치, 설정) `src/seatview/`와 `public/venues/`를 생성기의 최신 파일로 바꿔 넣는다.
 
 ## 고정 응답으로 돌아가는 API
 
