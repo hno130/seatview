@@ -5,7 +5,8 @@ import { useScheduleInfo } from '@/composables/useScheduleInfo';
 import { useSeatStatus } from '@/composables/useSeatStatus';
 import { useVenue } from '@/composables/useVenue';
 import { useChatStore } from '@/stores/chat';
-import { formatSchedule } from '@/utils/format';
+import { formatOpenMoment, formatSchedule } from '@/utils/format';
+import { clearPreviewPicks, readPreviewPicks, savePreviewPicks } from '@/utils/previewPicks';
 import BaseButton from '@/components/common/BaseButton.vue';
 import PartySelector from '@/components/seat/PartySelector.vue';
 import SeatLegend from '@/components/seat/SeatLegend.vue';
@@ -20,7 +21,7 @@ const router = useRouter();
 const chat = useChatStore();
 
 const performanceId = computed(() => route.query.performanceId ?? null);
-const { performance, schedule, error: infoError } = useScheduleInfo(performanceId, () => props.scheduleId);
+const { performance, schedule, notOpen, error: infoError } = useScheduleInfo(performanceId, () => props.scheduleId);
 const { venue, loading: venueLoading, error: venueError } = useVenue(performance);
 const { byCode, loading: seatsLoading, error: seatsError } = useSeatStatus(() => props.scheduleId, { poll: true });
 
@@ -28,8 +29,11 @@ const clampParty = (n) => Math.max(1, Math.min(4, Number(n) || 1));
 const codesFromQuery = (value) => (value ? String(value).split(',').filter(Boolean) : []);
 
 // 처음 값은 주소에서 읽는다 (S04에서 돌아오거나, 선점에 실패해 돌아온 경우).
-const party = ref(clampParty(route.query.party));
-const picked = ref(codesFromQuery(route.query.codes).slice(0, party.value));
+// 주소에 고른 자리가 없으면, 예매 시작 전에 미리 골라 둔 자리를 다시 가져온다.
+const queryCodes = codesFromQuery(route.query.codes);
+const remembered = queryCodes.length ? null : readPreviewPicks(props.scheduleId);
+const party = ref(clampParty(remembered?.party ?? route.query.party));
+const picked = ref((remembered?.codes ?? queryCodes).slice(0, party.value));
 const notice = ref(codesFromQuery(route.query.lost).length ? '방금 다른 사람이 골랐어요. 다른 자리를 골라 주세요.' : '');
 
 function toggle(code) {
@@ -72,6 +76,20 @@ watch([party, picked], () => {
     },
   });
 });
+
+// 예매 시작 전에는 고른 자리를 기억해 두고, 예매가 열린 뒤에는 한 번 가져온 것으로 끝낸다.
+watch(
+  [party, picked, notOpen, schedule],
+  () => {
+    if (!schedule.value) return;
+    if (notOpen.value) savePreviewPicks(props.scheduleId, party.value, picked.value);
+    else clearPreviewPicks(props.scheduleId);
+  },
+  { immediate: true },
+);
+const previewText = computed(() =>
+  notOpen.value ? `예매는 ${formatOpenMoment(schedule.value.bookingOpenAt)}에 열려요.` : '',
+);
 
 const recommendedCodes = computed(() =>
   chat.recommendedScheduleId === Number(props.scheduleId) ? chat.recommendedCodes : [],
@@ -117,6 +135,11 @@ onBeforeUnmount(() => chat.resetContext());
         <span class="subtitle">{{ subtitle }}</span>
       </div>
 
+      <div v-if="notOpen" class="preview" role="status">
+        <strong>예매 시작 전 미리 보기</strong>
+        <span>{{ previewText }} 자리를 미리 고르고 시야를 확인해 보세요. 고른 자리는 이 브라우저에 기억해 둬요.</span>
+      </div>
+
       <div class="map-card">
         <SeatMap
           v-if="venue?.layout && !seatsLoading && !seatsError"
@@ -139,6 +162,7 @@ onBeforeUnmount(() => chat.resetContext());
       <h2>고른 자리 {{ picked.length }}/{{ party }}</h2>
       <SelectedSeatList :seats="pickedSeats" />
       <p v-if="notice" class="notice" role="status">{{ notice }}</p>
+      <p v-if="remembered && !notice" class="notice" role="status">미리 골라 둔 자리를 불러왔어요.</p>
       <p class="help">{{ helpText }}</p>
       <BaseButton block :to="viewRoute" :disabled="!ready">{{ party }}석 시야 보기</BaseButton>
       <RouterLink v-if="performanceId" class="text-link back" :to="{ name: 'performance', params: { performanceId } }">회차 다시 고르기</RouterLink>
@@ -147,6 +171,16 @@ onBeforeUnmount(() => chat.resetContext());
 </template>
 
 <style scoped>
+.preview {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  padding: 12px 16px;
+  border-radius: var(--radius-button);
+  background: #eef3fd;
+  border: 1px solid #c9d8f5;
+  font-size: 14px;
+}
 .seats {
   max-width: 1200px;
   padding: 20px 40px 48px;

@@ -8,7 +8,7 @@ import { useSeatStatus } from '@/composables/useSeatStatus';
 import { useVenue } from '@/composables/useVenue';
 import { useChatStore } from '@/stores/chat';
 import { useToastStore } from '@/stores/toast';
-import { formatWon, gradeLabel, seatName, seatShortName } from '@/utils/format';
+import { formatWon, gradeLabel, seatName, seatShortName, formatOpenMoment } from '@/utils/format';
 import BaseButton from '@/components/common/BaseButton.vue';
 import CompareTable from '@/components/view/CompareTable.vue';
 import GroupSeatChecks from '@/components/view/GroupSeatChecks.vue';
@@ -30,7 +30,7 @@ const party = computed(() => Math.max(1, Math.min(4, Number(route.query.party) |
 const codes = computed(() => (route.query.codes ? String(route.query.codes).split(',').filter(Boolean) : []));
 const isGroup = computed(() => party.value > 1);
 
-const { performance, schedule } = useScheduleInfo(performanceId, () => props.scheduleId);
+const { performance, schedule, notOpen } = useScheduleInfo(performanceId, () => props.scheduleId);
 const { venue } = useVenue(performance);
 const { byCode, loading: seatsLoading, error: seatsError, refresh: refreshSeats } = useSeatStatus(() => props.scheduleId);
 
@@ -62,7 +62,7 @@ const slots = computed(() =>
       priceText: priceText(seat),
       letter,
       tone: isGroup.value ? 'neutral' : index === 0 ? 'a' : 'b',
-      bookLabel: isGroup.value ? null : two.value ? `${letter} 자리 예매하기` : '이 자리 예매하기',
+      bookLabel: isGroup.value ? null : notOpen.value ? openLabel.value : two.value ? `${letter} 자리 예매하기` : '이 자리 예매하기',
       bookVariant: !two.value ? 'primary' : index === 0 ? 'a' : 'b',
       tableName: isGroup.value ? seatShortName(code) : `${letter} 자리`,
     };
@@ -132,8 +132,11 @@ const groupItems = computed(() =>
   groupCodes.value.map((code) => ({ seatCode: code, short: seatShortName(code), priceText: priceText(byCode.value.get(code)) })),
 );
 
+// 예매 시작 전에는 시야만 볼 수 있고, 예매 버튼은 시작 시각을 알려 주며 잠겨 있다.
+const openLabel = computed(() => (notOpen.value ? `${formatOpenMoment(schedule.value.bookingOpenAt)} 예매 시작` : ''));
+
 function startBooking(seats) {
-  if (!performance.value || !schedule.value || !seats.length) return;
+  if (!performance.value || !schedule.value || !seats.length || notOpen.value) return;
   book({
     scheduleId: Number(props.scheduleId),
     performanceId: Number(performanceId.value),
@@ -194,6 +197,11 @@ onBeforeUnmount(() => chat.resetContext());
         </div>
       </div>
 
+      <div v-if="notOpen" class="preview" role="status">
+        <strong>예매 시작 전 미리 보기</strong>
+        <span>시야를 보고 비교할 수 있어요. 예매는 {{ formatOpenMoment(schedule.bookingOpenAt) }}에 열려요.</span>
+      </div>
+
       <GroupSeatChecks v-if="isGroup" v-model="checked" :seats="groupItems" />
 
       <div class="views">
@@ -207,7 +215,7 @@ onBeforeUnmount(() => chat.resetContext());
           :can-swap="!isGroup && index === 1"
           :book-label="slot.bookLabel"
           :book-variant="slot.bookVariant"
-          :book-disabled="submitting || !slot.seat"
+          :book-disabled="submitting || !slot.seat || notOpen"
           :wide="!two && !isGroup"
           @swap="openPicker"
           @close="closeB"
@@ -250,8 +258,8 @@ onBeforeUnmount(() => chat.resetContext());
         <span>합계 <strong>{{ party }}석 {{ formatWon(groupTotal) }}</strong></span>
         <span class="group-actions">
           <RouterLink class="text-link" :to="backRoute">자리 다시 고르기</RouterLink>
-          <BaseButton :disabled="submitting || groupSeats.length !== party" @click="startBooking(groupSeats)">
-            {{ party }}석 예매하기 · {{ formatWon(groupTotal) }}
+          <BaseButton :disabled="submitting || groupSeats.length !== party || notOpen" @click="startBooking(groupSeats)">
+            {{ notOpen ? openLabel : `${party}석 예매하기 · ${formatWon(groupTotal)}` }}
           </BaseButton>
         </span>
       </div>
@@ -274,6 +282,16 @@ onBeforeUnmount(() => chat.resetContext());
 </template>
 
 <style scoped>
+.preview {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  padding: 12px 16px;
+  border-radius: var(--radius-button);
+  background: #eef3fd;
+  border: 1px solid #c9d8f5;
+  font-size: 14px;
+}
 .view-page {
   max-width: 1200px;
   padding: 20px 40px 96px;

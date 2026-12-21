@@ -43,6 +43,14 @@ export function formatOpenAt(value) {
   return `${pad2(d.getMonth() + 1)}/${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())} 오픈`;
 }
 
+/** "12월 25일 오전 10시" (예매가 열리는 시각을 문장 안에 쓸 때) */
+export function formatOpenMoment(value) {
+  const d = toDate(value);
+  const h = d.getHours();
+  const minutes = d.getMinutes() ? ` ${d.getMinutes()}분` : '';
+  return `${d.getMonth() + 1}월 ${d.getDate()}일 ${h < 12 ? '오전' : '오후'} ${h % 12 || 12}시${minutes}`;
+}
+
 /** "12월 7일 오픈" */
 export function formatOpenDay(value) {
   const d = toDate(value);

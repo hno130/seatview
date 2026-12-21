@@ -62,6 +62,7 @@ const findSchedule = (scheduleId) => {
 function baseStatus(schedule, seat) {
   if (schedule.soldOut) return 'SOLD';
   if (schedule.scheduleId === 13) return 'AVAILABLE';
+  if (schedule.bookingOpenAt > new Date()) return 'AVAILABLE'; // 예매 시작 전에는 모두 빈 자리
   const n = seat.seatId * 7 + schedule.scheduleId * 13;
   if (n % 11 === 0) return 'SOLD';
   if (n % 29 === 0) return 'HELD';

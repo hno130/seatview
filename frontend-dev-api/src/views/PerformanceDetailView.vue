@@ -4,7 +4,7 @@ import { useRouter } from 'vue-router';
 import { fetchGrades, fetchPerformance, fetchSchedules } from '@/api/performances';
 import { useChatStore } from '@/stores/chat';
 import { useToastStore } from '@/stores/toast';
-import { formatOpenAt, formatSchedule, formatScheduleDate, formatScheduleTime, formatWon, gradeLabel, toDate } from '@/utils/format';
+import { formatOpenAt, formatOpenMoment, formatSchedule, formatScheduleDate, formatScheduleTime, formatWon, gradeLabel, toDate } from '@/utils/format';
 import BaseButton from '@/components/common/BaseButton.vue';
 import PosterBlock from '@/components/common/PosterBlock.vue';
 
@@ -60,7 +60,9 @@ const scheduleItems = computed(() => {
       date: formatScheduleDate(s.startAt),
       time: formatScheduleTime(s.startAt),
       right,
-      closed: notOpen || ended || soldOut,
+      notOpen,
+      // 예매 시작 전 회차는 고를 수 있다(좌석 미리 보기). 끝났거나 매진된 회차만 잠근다.
+      closed: ended || soldOut,
     };
   });
 });
@@ -79,7 +81,7 @@ watch(
     chat.setContext({
       screen: 'detail',
       performanceId: Number(props.performanceId),
-      schedules: items.filter((s) => !s.closed).map((s) => ({ scheduleId: s.scheduleId, label: formatSchedule(s.startAt) })),
+      schedules: items.filter((s) => !s.closed && !s.notOpen).map((s) => ({ scheduleId: s.scheduleId, label: formatSchedule(s.startAt) })),
     });
   },
   { immediate: true },
@@ -122,7 +124,7 @@ onBeforeUnmount(() => chat.resetContext());
               :key="s.scheduleId"
               type="button"
               class="schedule"
-              :class="{ 'is-on': s.scheduleId === pickedId, 'is-closed': s.closed }"
+              :class="{ 'is-on': s.scheduleId === pickedId, 'is-closed': s.closed, 'is-soon': s.notOpen }"
               :disabled="s.closed"
               :aria-pressed="s.scheduleId === pickedId"
               @click="pickedId = s.scheduleId"
@@ -137,8 +139,11 @@ onBeforeUnmount(() => chat.resetContext());
         </section>
 
         <div class="cta">
-          <BaseButton :to="seatsRoute" :disabled="!picked">좌석 고르기</BaseButton>
-          <span v-if="picked" class="cta-text">선택한 회차: {{ picked.date }} {{ picked.time }}</span>
+          <BaseButton :to="seatsRoute" :disabled="!picked">{{ picked?.notOpen ? '좌석 미리 보기' : '좌석 고르기' }}</BaseButton>
+          <span v-if="picked?.notOpen" class="cta-text">
+            예매는 {{ formatOpenMoment(picked.bookingOpenAt) }}에 열려요. 그 전에 자리와 시야를 미리 볼 수 있어요.
+          </span>
+          <span v-else-if="picked" class="cta-text">선택한 회차: {{ picked.date }} {{ picked.time }}</span>
           <span v-else class="cta-text">회차를 먼저 골라 주세요</span>
         </div>
       </div>
