@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+  "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ssafy.seatview.ai.dao.AiSeatMapper">
+  <select id="findCandidates" resultType="com.ssafy.seatview.ai.dto.SeatCandidate">
+    SELECT ss.schedule_seat_id, s.seat_id, s.seat_code, s.floor, s.section,
+           s.row_label, s.seat_number, pg.name AS grade_name, pg.price,
+           s.distance_m, s.head_turn_deg, s.pitch_deg, s.visibility, s.clearance_cm
+    FROM schedule_seat ss
+    JOIN seat s         ON s.seat_id   = ss.seat_id
+    JOIN price_grade pg ON pg.grade_id = ss.grade_id
+    WHERE ss.schedule_id = #{scheduleId}
+      AND s.kind = 'NORMAL'
+      AND (ss.status = 'AVAILABLE' OR (ss.status = 'HELD' AND ss.held_until &lt; NOW()))
+      <if test="pref.budgetMax != null"> AND pg.price &lt;= #{pref.budgetMax} </if>
+      <if test="pref.floor != null"> AND s.floor = #{pref.floor} </if>
+      <if test="pref.sections != null and pref.sections.size() > 0">
+        AND s.section IN
+        <foreach collection="pref.sections" item="sec" open="(" separator="," close=")">#{sec}</foreach>
+      </if>
+    ORDER BY s.seat_code
+  </select>
+</mapper>

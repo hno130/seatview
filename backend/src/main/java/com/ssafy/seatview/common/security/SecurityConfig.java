@@ -40,9 +40,10 @@ public class SecurityConfig {
                 // swagger 관련 설정
                 .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
                 // 민우: 회원가입, 로그인
-                .requestMatchers(HttpMethod.POST, "/api/auth/signup", "/api/auth/login").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/auth/signup", "/api/ai/**", "/api/auth/login").permitAll()
                 // 현호: 공연·좌석 조회 
                 .requestMatchers(HttpMethod.GET,
+                		"/api/ai/**",
                         "/api/performances",
                         "/api/performances/*",
                         "/api/performances/*/schedules",
