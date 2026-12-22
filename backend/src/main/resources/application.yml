@@ -29,3 +29,6 @@ app:
   ai:
     base-url: https://gms.ssafy.io/gmsapi/api.openai.com/v1
     model: gpt-6-luna
+  hold:
+    max-seconds: 300
+    max-seats: 4

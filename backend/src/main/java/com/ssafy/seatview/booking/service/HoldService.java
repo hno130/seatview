@@ -4,6 +4,7 @@ import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,6 +29,12 @@ public class HoldService {
 	
 	private final HoldDao bDao;
 	private final ReservationDao rDao;
+	
+	@Value("${app.hold.max-seats}")
+	private long max_seats;
+	
+	@Value("${app.hold.max-seconds}")
+	private long max_seconds;
 	
 	/* 예외상황
 	 * 1. 예매하려는 회차가 존재하지 않는 회차일 때
@@ -54,7 +61,7 @@ public class HoldService {
 		seatCodes = seatCodes.stream().distinct().toList();
 		
 		LocalDateTime now = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS);
-		LocalDateTime heldUntil = now.plusMinutes(5);
+		LocalDateTime heldUntil = now.plusSeconds(max_seconds);
 		
 		Schedule schedule = bDao.findSchedule(scheduleId);
 		
@@ -74,7 +81,7 @@ public class HoldService {
 			throw new BusinessException(ErrorCode.NOT_FOUND, "존재하지 않는 좌석입니다", notExist);
 		//예외상황 4
 		int curCount = bDao.countMyHolds(scheduleId, memberId);
-		if(curCount + seatCodes.size() > 4) {
+		if(curCount + seatCodes.size() > max_seats) {
 			throw new BusinessException(ErrorCode.HOLD_LIMIT_EXCEEDED);
 		}
 		
