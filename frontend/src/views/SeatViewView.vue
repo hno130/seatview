@@ -10,6 +10,7 @@ import { useChatStore } from '@/stores/chat';
 import { useToastStore } from '@/stores/toast';
 import { formatWon, gradeLabel, seatName, seatShortName, formatOpenMoment } from '@/utils/format';
 import BaseButton from '@/components/common/BaseButton.vue';
+import MascotPortrait from '@/components/common/MascotPortrait.vue';
 import CompareTable from '@/components/view/CompareTable.vue';
 import EvidenceNote from '@/components/view/EvidenceNote.vue';
 import GroupSeatChecks from '@/components/view/GroupSeatChecks.vue';
@@ -243,7 +244,10 @@ onBeforeUnmount(() => chat.resetContext());
         </ViewCard>
 
         <button v-if="!isGroup && !two" type="button" class="plus" @click="openPicker">
-          <svg aria-hidden="true" width="64" height="64" viewBox="0 0 64 64" fill="none"><circle cx="32" cy="32" r="30" stroke="currentColor" stroke-width="2.5" /><path d="M32 18v28M18 32h28" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" /></svg>
+          <span class="compare-art">
+            <MascotPortrait character="view" />
+            <span class="compare-add" aria-hidden="true">+</span>
+          </span>
           <span class="plus-title">다른 자리와 비교하기</span>
           <span class="plus-text">배치도에서 자리를 하나 더 고르면 두 화면을 나란히 보여 줘요.</span>
         </button>
@@ -277,6 +281,7 @@ onBeforeUnmount(() => chat.resetContext());
       v-if="pickerOpen && venue?.layout"
       :layout="venue.layout"
       :focus="venue.mapFocus"
+      :shapes="venue.mapShapes"
       :focus-label="venue.focusLabel"
       :status-by-code="byCode"
       :a-code="codes[0]"
@@ -361,6 +366,26 @@ onBeforeUnmount(() => chat.resetContext());
   border-radius: var(--radius-card);
 }
 .plus-title { font-weight: 700; font-size: 17px; }
+.plus:hover { border-color: var(--color-accent); background: var(--color-soft); }
+.compare-art {
+  --mascot-size: 86px;
+  position: relative;
+}
+.compare-add {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  right: -3px;
+  bottom: 0;
+  width: 30px;
+  aspect-ratio: 1;
+  border: 2px solid var(--color-card);
+  border-radius: 50%;
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font-size: 21px;
+  line-height: 1;
+}
 .plus-text { font-size: 13px; color: var(--color-text-sub); max-width: 220px; }
 .group-bar {
   display: flex;

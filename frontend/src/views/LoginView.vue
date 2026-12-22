@@ -7,6 +7,7 @@ import { useBookingStore } from '@/stores/booking';
 import { useToastStore } from '@/stores/toast';
 import { seatName } from '@/utils/format';
 import BaseButton from '@/components/common/BaseButton.vue';
+import VvsMascot from '@/components/common/VvsMascot.vue';
 
 const route = useRoute();
 const router = useRouter();
@@ -77,6 +78,8 @@ async function submit() {
       </div>
     </div>
 
+    <div v-if="!banner" class="hello"><VvsMascot :width="260" /></div>
+
     <form class="card" novalidate @submit.prevent="submit">
       <h1>{{ mode === 'login' ? '로그인' : '회원가입' }}</h1>
 
@@ -142,6 +145,7 @@ async function submit() {
 </template>
 
 <style scoped>
+.hello { display: flex; justify-content: center; margin-bottom: 16px; }
 .login {
   max-width: 440px;
   padding: 48px 24px 64px;

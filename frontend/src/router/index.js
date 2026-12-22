@@ -34,12 +34,20 @@ const routes = [
     meta: { requiresAuth: true, step: 4, hideChat: true },
   },
   {
+    // 토스가 결제 뒤에 돌려보내는 주소. 성공이면 paymentKey·orderId·amount, 실패면 code·message가 쿼리로 붙는다.
+    path: '/payments/:result(success|fail)',
+    name: 'payment-result',
+    component: () => import('@/views/PaymentResultView.vue'),
+    props: true,
+    meta: { requiresAuth: true, step: 4, hideChat: true },
+  },
+  {
     path: '/reservations',
     name: 'reservations',
     component: () => import('@/views/ReservationsView.vue'),
     meta: { requiresAuth: true, nav: 'reservations' },
   },
-  { path: '/:pathMatch(.*)*', redirect: { name: 'performances' } },
+  { path: '/:pathMatch(.*)*', name: 'not-found', component: () => import('@/views/NotFoundView.vue'), meta: { hideChat: true } },
 ];
 
 const router = createRouter({

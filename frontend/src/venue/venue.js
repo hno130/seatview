@@ -2,6 +2,7 @@
 // 생성기는 src/seatview/ 에 폴더째 복사해 두고, 이 파일만 그 안의 코드를 부른다.
 // 생성기가 저장소에 없으면 배치도와 3D는 그릴 수 없고, 화면은 그 사실을 안내한다.
 import { USE_MOCK } from '@/api/http';
+import { seatsBehindStage } from './stageRules';
 
 // 폴더가 없어도 빌드가 깨지지 않도록 glob으로 찾는다.
 const generatorModules = import.meta.glob('../seatview/index.js');
@@ -13,6 +14,30 @@ const loadRealisticKit = realisticModules['../seatview/three/realistic.js'] ?? n
 
 export const hasGenerator = Boolean(loadGenerator);
 export const has3dKit = Boolean(loadGenerator && loadSceneKit);
+
+/**
+ * 공식 3D에는 면적이 0인 삼각형 때문에 법선(면이 향하는 방향)이 0인 점이 섞여 있다(KSPO DOME 약 1만 5천 개).
+ * 그 점은 조명 계산에서 "숫자가 아님"이 되고, 멈춘 뒤 빛 번짐(블룸)을 넣을 때 주변으로 퍼져 큰 검은 사각형이 된다.
+ * 불러올 때 위쪽을 향하게 바로잡는다.
+ */
+function repairNormals(root) {
+  const seen = new Set();
+  root.traverse((node) => {
+    const normal = node.geometry?.getAttribute?.('normal');
+    if (!normal || seen.has(normal)) return;
+    seen.add(normal);
+    let fixed = 0;
+    for (let i = 0; i < normal.count; i += 1) {
+      const x = normal.getX(i), y = normal.getY(i), z = normal.getZ(i);
+      // 길이가 0에 가깝거나 숫자가 아니면 고친다
+      if (!(x * x + y * y + z * z > 0.01)) {
+        normal.setXYZ(i, 0, 1, 0);
+        fixed += 1;
+      }
+    }
+    if (fixed) normal.needsUpdate = true;
+  });
+}
 
 /**
  * 실사 화면용 공식 3D(건물 + 의자). 설정 JSON 옆의 같은 이름 .env.glb 파일이다.
@@ -29,6 +54,7 @@ async function loadEnvironment(modelUrl) {
       import('three/addons/libs/meshopt_decoder.module.js'),
     ]);
     const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url);
+    repairNormals(gltf.scene);
     return gltf.scene;
   } catch (error) {
     console.warn('공식 3D를 읽지 못해 생성기 형상으로 그려요.', error);
@@ -87,7 +113,9 @@ const cache = new Map();
  *   열 간격이 좌석 간격의 1.1배보다 좁아지지 않게 한다. 좌석이 판 너비를 최대한 쓰게 되어 옆 좌석과도 안 겹친다.
  */
 function seatMapLayout(generated, { planeAspect = 4 / 3, margin = 0.04, floorGap = 0.05, minRowRatio = 1.1 } = {}) {
-  const seats = generated.seats;
+  // 무대 뒷벽보다 뒤에 있는 자리는 배치도에 넣지 않는다(벽 뒷면만 보여서 팔지 않는 자리)
+  const behindStage = seatsBehindStage(generated);
+  const seats = behindStage.size ? generated.seats.filter((seat) => !behindStage.has(seat.seatCode)) : generated.seats;
   // 2층을 아래로 내려 따로 보여 주는 것은 무대를 한쪽에서 보는 극장·영화관만이다. 체육관·경기장은 2층이 1층을 둘러싸므로 평면 그대로 둔다
   const stacked = ['proscenium', 'screen'].includes(generated.focus?.type);
   const upper = stacked ? seats.filter((seat) => seat.floor === '2F') : [];
@@ -144,8 +172,20 @@ function seatMapLayout(generated, { planeAspect = 4 / 3, margin = 0.04, floorGap
     seatCode: seat.seatCode,
     ...project(x, y),
     kind: seat.kind === 'wheelchair' ? 'WHEELCHAIR' : 'NORMAL',
+    rowIndex: seat.rowIndex ?? 0, // 구역 안에서 앞에서 몇 번째 열인지(구역 평면도의 테두리를 그릴 때 쓴다)
   }));
-  return { layout, mapFocus: focusAt ? { label: focusLabel(generated), ...project(focusAt.x, focusAt.y) } : null };
+  // 경기장·코트·무대의 윤곽(평면도 바탕). 층을 위아래로 나눠 그리는 극장은 쓰지 않는다
+  const mapShapes = stacked
+    ? []
+    : (generated.focus?.mapShapes ?? []).map((shape) => ({
+        material: shape.material,
+        open: Boolean(shape.open),
+        points: shape.points.map(([wx, wz]) => {
+          const m = generated.toMap(wx, wz);
+          return project(m.x, m.y);
+        }),
+      }));
+  return { layout, mapShapes, mapFocus: focusAt ? { label: focusLabel(generated), ...project(focusAt.x, focusAt.y) } : null };
 }
 
 /** 무대(없으면 경기장 가운데)의 평면 위치. 생성기의 seat.map과 같은 좌표 */
@@ -192,9 +232,10 @@ async function build({ modelUrl, layout }) {
       loadRealisticKit ? loadPeople(modelUrl) : null,
       loadRealisticKit ? loadPostAddons() : null,
     ]);
-    const { layout: seatLayout, mapFocus } = seatMapLayout(generated);
+    const { layout: seatLayout, mapFocus, mapShapes } = seatMapLayout(generated);
     return {
       layout: seatLayout,
+      mapShapes,
       mapFocus,                             // 배치도에 무대·경기장 위치를 표시할 점(극장·영화관은 null)
       focusLabel: focusLabel(generated),    // '무대' | '스크린' | '코트' | '그라운드'
       generated,

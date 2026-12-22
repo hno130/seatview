@@ -6,6 +6,7 @@ import { useBookingStore } from '@/stores/booking';
 import { useToastStore } from '@/stores/toast';
 import { formatSchedule, seatName } from '@/utils/format';
 import BaseButton from '@/components/common/BaseButton.vue';
+import VvsMascot from '@/components/common/VvsMascot.vue';
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue';
 import ReservationCard from '@/components/booking/ReservationCard.vue';
 
@@ -18,6 +19,8 @@ const loading = ref(true);
 const failed = ref(false);
 const asking = ref(null);
 const cancelling = ref(false);
+/** 방금 취소한 예매. 결제까지 한 예매였으면 환불 안내를 보여 준다 */
+const cancelled = ref(null);
 
 // 방금 결제를 확정하고 넘어온 경우에만 완료 안내를 보여 준다.
 const done = computed(() =>
@@ -47,12 +50,15 @@ async function confirmCancel() {
   if (cancelling.value) return;
   cancelling.value = true;
   try {
-    await cancelReservation(asking.value.reservationId);
+    const target = asking.value;
+    await cancelReservation(target.reservationId);
+    cancelled.value = { title: target.performanceTitle, paid: target.status === 'CONFIRMED' };
     asking.value = null;
     await load();
   } catch (error) {
     asking.value = null;
-    if (error.status !== 401) toast.show(error.message);
+    if (error.code === 'REFUND_FAILED') toast.show('결제 취소(환불)에 실패해서 예매를 취소하지 못했어요. 잠시 후 다시 시도해 주세요.');
+    else if (error.status !== 401) toast.show(error.message);
   } finally {
     cancelling.value = false;
   }
@@ -64,8 +70,15 @@ onBeforeUnmount(() => booking.clearCompleted());
 
 <template>
   <main class="page reservations">
-    <div v-if="done" class="done">
-      <svg aria-hidden="true" width="36" height="36" viewBox="0 0 36 36" fill="none"><circle cx="18" cy="18" r="17" stroke="currentColor" stroke-width="2" /><path d="M11 18.5l5 5 9-10" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
+    <div v-if="cancelled" class="done done--plain" role="status">
+      <VvsMascot v-if="cancelled.paid" state="refund" :width="200" alt="" />
+      <div>
+        <h1>예매를 취소했어요</h1>
+        <span>{{ cancelled.title }}{{ cancelled.paid ? ' · 결제도 함께 취소했어요.' : '' }}</span>
+      </div>
+    </div>
+    <div v-else-if="done" class="done">
+      <VvsMascot state="success" :width="200" alt="" />
       <div>
         <h1>예매가 완료됐어요</h1>
         <span>예매 번호 {{ done.reservationId }} · {{ doneSeats }}</span>
@@ -81,8 +94,13 @@ onBeforeUnmount(() => booking.clearCompleted());
       <template v-if="loading">
         <div v-for="n in 2" :key="n" class="skeleton ticket-skeleton" aria-busy="true" />
       </template>
-      <p v-else-if="failed" class="empty-text">예매 내역을 불러오지 못했어요.</p>
+      <div v-else-if="failed" class="empty">
+        <VvsMascot state="fail" :width="240" alt="" />
+        <span>예매 내역을 불러오지 못했어요.</span>
+        <BaseButton size="md" variant="secondary" @click="load">다시 시도</BaseButton>
+      </div>
       <div v-else-if="!reservations.length" class="empty">
+        <VvsMascot state="empty" :width="240" alt="" />
         <span>아직 예매한 공연이 없어요.</span>
         <BaseButton size="md" :to="{ name: 'performances' }">공연 보러 가기</BaseButton>
       </div>
@@ -96,7 +114,7 @@ onBeforeUnmount(() => booking.clearCompleted());
         <span class="ask-title">{{ asking.performanceTitle }}</span>
         <span>{{ formatSchedule(asking.startAt) }} · {{ asking.seats.map((s) => seatName(s.seatCode)).join(', ') }}</span>
       </div>
-      <p class="ask-text">취소하면 그 자리는 다시 다른 사람이 고를 수 있어요.</p>
+      <p class="ask-text">취소하면 그 자리는 다시 다른 사람이 고를 수 있어요. 결제한 예매는 결제도 함께 취소돼요.</p>
       <template #actions>
         <BaseButton size="md" variant="secondary" @click="asking = null">그대로 둘게요</BaseButton>
         <BaseButton size="md" variant="danger" :disabled="cancelling" @click="confirmCancel">예매 취소</BaseButton>
@@ -123,7 +141,14 @@ onBeforeUnmount(() => booking.clearCompleted());
   border-radius: var(--radius-card-sm);
   color: var(--color-success-text);
 }
-.done svg { flex: 0 0 36px; }
+.done { flex-wrap: wrap; }
+.done--plain {
+  background: var(--color-card);
+  border-color: var(--color-border);
+  color: var(--color-text);
+}
+.done--plain div { color: var(--color-text-sub); }
+.done--plain h1 { color: var(--color-text); }
 .done div { display: flex; flex-direction: column; gap: 2px; font-size: 14px; color: var(--color-success-text); }
 .done h1 {
   margin: 0;

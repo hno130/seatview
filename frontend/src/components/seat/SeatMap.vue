@@ -23,6 +23,8 @@ const props = defineProps({
   focusLabel: { type: String, default: '무대' },
   /** 체육관·경기장처럼 객석이 둘러싼 곳에서 무대·경기장이 있는 점 { label, x, y }. 없으면 판 위쪽 띠로 보여 준다 */
   focus: { type: Object, default: null },
+  /** 경기장·코트·무대의 윤곽: [{ material, open, points: [{x, y}] }] (x, y는 0~1). 구역 평면도의 바탕으로 그린다 */
+  shapes: { type: Array, default: () => [] },
 });
 const emit = defineEmits(['pick']);
 
@@ -32,7 +34,8 @@ const MIN_PITCH = { md: 13, sm: 11 }; // 이웃 좌석 사이 최소 간격(px).
 
 const zoned = computed(() => props.layout.length > ZONE_LIMIT);
 const activeZone = ref(null);
-watch(() => props.layout, () => { activeZone.value = null; });
+const activeFloor = ref(null);
+watch(() => props.layout, () => { activeZone.value = null; activeFloor.value = null; });
 
 const zoneKey = (seatCode) => {
   const { floor, section } = parseSeatCode(seatCode);
@@ -49,10 +52,15 @@ const zones = computed(() => {
     let g = groups.get(key);
     if (!g) {
       const { floor, section } = parseSeatCode(seat.seatCode);
-      g = { key, text: sectionName(floor, section), sx: 0, sy: 0, n: 0, free: 0, picked: 0, ai: 0, minX: 1, maxX: 0, minY: 1 };
+      g = { key, floor, section, text: sectionName(floor, section), sx: 0, sy: 0, n: 0, free: 0, picked: 0, ai: 0, minX: 1, maxX: 0, minY: 1, rows: new Map() };
       groups.set(key, g);
     }
     g.sx += seat.x; g.sy += seat.y; g.n += 1;
+    if (zoned.value) {
+      const rowKey = seat.rowIndex ?? 0;
+      if (!g.rows.has(rowKey)) g.rows.set(rowKey, []);
+      g.rows.get(rowKey).push(seat);
+    }
     g.minX = Math.min(g.minX, seat.x); g.maxX = Math.max(g.maxX, seat.x); g.minY = Math.min(g.minY, seat.y);
     if (props.statusByCode.get(seat.seatCode)?.status === 'AVAILABLE') g.free += 1;
     if (picked.has(seat.seatCode)) g.picked += 1;
@@ -60,6 +68,70 @@ const zones = computed(() => {
   }
   return [...groups.values()].map((g) => ({ ...g, x: g.sx / g.n, y: g.sy / g.n }));
 });
+
+// ---- 구역 평면도 (좌석이 많은 곳의 첫 화면) ----
+// 구역마다 좌석이 놓인 자리를 따라 테두리를 그려, 실제 스탠드 모양대로 놓인 평면도 위에서 구역을 누른다.
+const PLAN_W = 1000 * PLANE_ASPECT; // SVG 좌표: 가로 1333, 세로 1000
+const PLAN_H = 1000;
+const FLOOR_ORDER = (floor) => (floor === 'FL' ? 0 : parseInt(floor, 10) || 99);
+const floorText = (floor) => (floor === 'FL' ? '플로어' : `${parseInt(floor, 10)}층`);
+
+/** 구역의 테두리: 맨 앞 열 → 열마다 오른쪽 끝 → 맨 뒤 열(거꾸로) → 열마다 왼쪽 끝 */
+function zoneOutline(rows) {
+  const ordered = [...rows.entries()].sort((p, q) => p[0] - q[0]).map(([, seats]) => {
+    const num = (seat) => parseSeatCode(seat.seatCode).number ?? 0;
+    return [...seats].sort((p, q) => num(p) - num(q));
+  });
+  if (!ordered.length) return [];
+  const front = ordered[0];
+  const back = ordered[ordered.length - 1];
+  const right = ordered.slice(1, -1).map((row) => row[row.length - 1]);
+  const left = ordered.slice(1, -1).map((row) => row[0]).reverse();
+  const ring = ordered.length === 1 ? front : [...front, ...right, ...[...back].reverse(), ...left];
+  return ring.map((seat) => `${(seat.x * PLAN_W).toFixed(1)},${(seat.y * PLAN_H).toFixed(1)}`);
+}
+
+/** 층 목록(아래층부터). 위층이 아래층 위에 겹쳐 있는 경기장이 많아서 한 번에 한 층씩 고른다 */
+const floors = computed(() => {
+  const found = new Map();
+  for (const zone of zones.value) {
+    const f = found.get(zone.floor) ?? { floor: zone.floor, text: floorText(zone.floor), free: 0 };
+    f.free += zone.free;
+    found.set(zone.floor, f);
+  }
+  return [...found.values()].sort((p, q) => FLOOR_ORDER(p.floor) - FLOOR_ORDER(q.floor));
+});
+const shownFloor = computed(() => activeFloor.value ?? floors.value[0]?.floor ?? null);
+
+const planZones = computed(() => {
+  if (!zoned.value) return [];
+  return zones.value.map((zone) => ({
+    key: zone.key,
+    floor: zone.floor,
+    active: zone.floor === shownFloor.value,
+    points: zoneOutline(zone.rows).join(' '),
+    cx: zone.x * PLAN_W,
+    cy: zone.y * PLAN_H,
+    name: `${zone.section}구역`,
+    sub: zone.free ? `${zone.free.toLocaleString('ko-KR')}석` : '매진',
+    label: `${zone.text}, ${zone.free ? `남은 자리 ${zone.free.toLocaleString('ko-KR')}석` : '남은 자리 없음'}${zone.picked ? `, 고른 자리 ${zone.picked}석` : ''}${zone.ai && !zone.picked ? ', AI 추천 자리 있음' : ''}`,
+    state: zone.picked ? 'picked' : zone.ai ? 'ai' : zone.free ? 'free' : 'empty',
+  }))
+    // 고르는 층을 맨 위에 그린다(다른 층은 흐린 테두리만)
+    .sort((p, q) => Number(p.active) - Number(q.active));
+});
+const planShapes = computed(() =>
+  props.shapes.map((shape, index) => ({
+    key: index,
+    material: shape.material,
+    open: shape.open,
+    points: shape.points.map((p) => `${(p.x * PLAN_W).toFixed(1)},${(p.y * PLAN_H).toFixed(1)}`).join(' '),
+  })),
+);
+const planFocus = computed(() => (props.focus ? { x: props.focus.x * PLAN_W, y: props.focus.y * PLAN_H, label: props.focus.label } : null));
+function openZone(zone) {
+  if (zone.active) activeZone.value = zone.key;
+}
 
 /** 지금 그릴 좌석과 판의 가로세로 비. 구역을 골랐으면 그 구역만 판에 가득 차게 다시 놓는다 */
 const view = computed(() => {
@@ -177,29 +249,55 @@ const focusStyle = computed(() => (props.focus ? { left: `${props.focus.x * 100}
         {{ view.toward.label }} 쪽
       </span>
     </div>
-    <p v-else-if="zoned" class="zonehint">좌석이 많은 곳이라 구역을 먼저 골라 주세요.</p>
+    <div v-else-if="zoned" class="zonebar">
+      <span class="zonehint">평면도에서 구역을 눌러 주세요.</span>
+      <div v-if="floors.length > 1" class="floors" role="tablist" aria-label="층">
+        <button
+          v-for="f in floors"
+          :key="f.floor"
+          type="button"
+          role="tab"
+          class="floor"
+          :class="{ 'floor--on': f.floor === shownFloor }"
+          :aria-selected="f.floor === shownFloor"
+          @click="activeFloor = f.floor"
+        >
+          {{ f.text }}
+        </button>
+      </div>
+    </div>
 
     <div class="map" :class="`map--${size}`" :style="mapStyle">
       <div v-if="!focus" class="stage">{{ focusLabel }}</div>
       <div class="plane" :style="planeStyle">
         <template v-if="zoned && !activeZone">
-          <span v-if="focus" class="focus" :style="focusStyle">{{ focus.label }}</span>
-          <button
-            v-for="zone in zones"
-            :key="zone.key"
-            type="button"
-            class="zone"
-            :class="{ 'zone--picked': zone.picked, 'zone--ai': zone.ai && !zone.picked, 'zone--empty': !zone.free }"
-            :style="{ left: `${zone.x * 100}%`, top: `${zone.y * 100}%` }"
-            @click="activeZone = zone.key"
-          >
-            <span class="zone-name">{{ zone.text }}</span>
-            <span class="zone-sub">
-              {{ zone.free ? `남은 자리 ${zone.free.toLocaleString('ko-KR')}석` : '남은 자리 없음' }}
-              <template v-if="zone.picked"> · 고른 자리 {{ zone.picked }}석</template>
-              <template v-else-if="zone.ai"> · AI 추천</template>
-            </span>
-          </button>
+          <svg class="plan" :viewBox="`0 0 ${PLAN_W} ${PLAN_H}`" role="group" aria-label="구역 평면도">
+            <template v-for="shape in planShapes" :key="shape.key">
+              <polyline v-if="shape.open" class="field" :class="`field--${shape.material}`" :points="shape.points" />
+              <polygon v-else class="field" :class="`field--${shape.material}`" :points="shape.points" />
+            </template>
+            <text v-if="planFocus" class="plan-focus" :x="planFocus.x" :y="planFocus.y">{{ planFocus.label }}</text>
+            <g
+              v-for="zone in planZones"
+              :key="zone.key"
+              class="pz"
+              :class="[`pz--${zone.state}`, { 'pz--off': !zone.active }]"
+              :role="zone.active ? 'button' : null"
+              :tabindex="zone.active ? 0 : null"
+              :aria-label="zone.active ? zone.label : null"
+              :aria-hidden="zone.active ? null : 'true'"
+              @click="openZone(zone)"
+              @keydown.enter.prevent="openZone(zone)"
+              @keydown.space.prevent="openZone(zone)"
+            >
+              <title v-if="zone.active">{{ zone.label }}</title>
+              <polygon :points="zone.points" />
+              <template v-if="zone.active">
+                <text class="pz-name" :x="zone.cx" :y="zone.cy - 4">{{ zone.name }}</text>
+                <text class="pz-sub" :x="zone.cx" :y="zone.cy + 22">{{ zone.sub }}</text>
+              </template>
+            </g>
+          </svg>
         </template>
         <template v-else>
           <span v-if="focus && !zoned" class="focus" :style="focusStyle">{{ focus.label }}</span>
@@ -287,7 +385,6 @@ const focusStyle = computed(() => (props.focus ? { left: `${props.focus.x * 100}
   white-space: nowrap;
 }
 .zonehint {
-  margin: 0 12px 12px;
   font-size: 13px;
   color: var(--color-text-sub);
 }
@@ -320,26 +417,75 @@ const focusStyle = computed(() => (props.focus ? { left: `${props.focus.x * 100}
   font-weight: 700;
   color: var(--color-primary);
 }
-.zone {
-  position: absolute;
-  transform: translate(-50%, -50%);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  padding: 10px 14px;
-  border: 1px solid var(--seat-free-border);
-  border-radius: 8px;
-  background: var(--seat-free-bg);
-  cursor: pointer;
-  white-space: nowrap;
+.floors {
+  display: inline-flex;
+  gap: 6px;
+  margin-left: auto;
 }
-.zone:hover { border-color: var(--color-primary); }
-.zone-name { font-size: 14px; font-weight: 700; }
-.zone-sub { font-size: 12px; color: var(--color-text-sub); }
-.zone--picked { border: 2px solid var(--color-a); }
-.zone--ai { border: 2px solid var(--seat-ai-border); background: var(--seat-ai-bg); }
-.zone--empty { background: var(--seat-sold); }
+.floor {
+  padding: 6px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-card);
+  color: var(--color-text-sub);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.floor--on {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+.plan {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+/* 경기장·코트·무대 바탕: 좌석 색과 헷갈리지 않게 낮은 채도로 */
+.field { fill: none; stroke: none; }
+.field--grass, .field--grassStripe { fill: #3f7a52; opacity: 0.55; }
+.field--dirt { fill: #a9805a; opacity: 0.7; }
+.field--court { fill: #2f6f8f; opacity: 0.55; }
+.field--stage { fill: var(--color-accent-bg, var(--color-soft)); stroke: var(--color-primary); stroke-width: 3; }
+.field--screen { stroke: var(--color-primary); stroke-width: 6; }
+.plan-focus {
+  fill: var(--color-text);
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-anchor: middle;
+  dominant-baseline: middle;
+  pointer-events: none;
+}
+.pz { cursor: pointer; outline: none; }
+.pz polygon {
+  fill: var(--seat-free-bg);
+  stroke: var(--seat-free-border);
+  stroke-width: 10;          /* 좌석 줄 바깥으로 반 칸쯤 여유를 준다 */
+  stroke-linejoin: round;
+  paint-order: stroke;
+  transition: fill 0.12s;
+}
+.pz:hover polygon, .pz:focus-visible polygon { stroke: var(--color-primary); fill: var(--color-accent-bg, var(--color-soft)); }
+.pz--picked polygon { stroke: var(--color-a); stroke-width: 14; }
+.pz--ai polygon { fill: var(--seat-ai-bg); stroke: var(--seat-ai-border); }
+.pz--empty polygon { fill: var(--seat-sold); stroke: var(--seat-sold); }
+.pz--off { cursor: default; pointer-events: none; }
+.pz--off polygon { fill: none; stroke: var(--color-border); stroke-width: 3; stroke-dasharray: 10 8; }
+.pz-name, .pz-sub {
+  text-anchor: middle;
+  pointer-events: none;
+  paint-order: stroke;
+  stroke: var(--seat-free-bg);
+  stroke-width: 6;
+  stroke-linejoin: round;
+}
+.pz-name { fill: var(--color-text); font-size: 26px; font-weight: 800; }
+.pz-sub { fill: var(--color-text-sub); font-size: 20px; font-weight: 500; }
+.pz--empty .pz-name, .pz--empty .pz-sub { stroke: var(--seat-sold); }
+.pz--ai .pz-name, .pz--ai .pz-sub { stroke: var(--seat-ai-bg); }
 .seat {
   position: absolute;
   width: var(--seat-size);

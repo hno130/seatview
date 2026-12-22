@@ -325,6 +325,27 @@ export async function confirmPayment(reservationId) {
   return toReservation(reservation);
 }
 
+// 토스 결제 흉내: 주문 번호를 기억해 두었다가 승인 때 예매를 찾는다
+const mockOrders = new Map();
+export async function readyPayment(reservationId) {
+  await delay();
+  const reservation = findMine(reservationId);
+  if (reservation.status !== 'PENDING') fail(409, 'ALREADY_PROCESSED', '이미 처리된 예매');
+  if (new Date(reservation.expiresAt) < new Date()) fail(409, 'HOLD_EXPIRED', '선점 시간 만료');
+  const orderId = `VVS-${reservation.reservationId}-${Math.random().toString(36).slice(2, 12).padEnd(10, '0')}`;
+  mockOrders.set(orderId, reservation.reservationId);
+  session.set('vvs.mock.orders', JSON.stringify([...mockOrders]));
+  return { orderId, amount: reservation.totalPrice };
+}
+
+export async function confirmTossPayment({ orderId, amount }) {
+  if (!mockOrders.size) JSON.parse(session.get('vvs.mock.orders') ?? '[]').forEach(([k, v]) => mockOrders.set(k, v));
+  const reservationId = mockOrders.get(orderId);
+  if (!reservationId) fail(404, 'NOT_FOUND', '존재하지 않는 주문');
+  if (findMine(reservationId).totalPrice !== Number(amount)) fail(400, 'PAYMENT_AMOUNT_MISMATCH', '결제 금액 불일치');
+  return confirmPayment(reservationId);
+}
+
 export async function fetchMyReservations() {
   await delay();
   const memberId = requireMemberId();

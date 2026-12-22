@@ -6,6 +6,7 @@ import SeatMap from '@/components/seat/SeatMap.vue';
 defineProps({
   layout: { type: Array, required: true },
   focus: { type: Object, default: null },
+  shapes: { type: Array, default: () => [] },
   focusLabel: { type: String, default: '무대' },
   statusByCode: { type: Map, required: true },
   /** 지금 보고 있는 A 자리 */
@@ -27,6 +28,7 @@ const emit = defineEmits(['pick', 'close']);
       size="sm"
       :layout="layout"
       :focus="focus"
+      :shapes="shapes"
       :focus-label="focusLabel"
       :status-by-code="statusByCode"
       :picked-codes="[aCode]"

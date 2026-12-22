@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router';
 import { requestRecommendation } from '@/api/ai';
 import { useChatStore } from '@/stores/chat';
 import { formatWon } from '@/utils/format';
+import MascotPortrait from '@/components/common/MascotPortrait.vue';
 import ConditionForm from './ConditionForm.vue';
 import RecommendationCard from './RecommendationCard.vue';
 
@@ -157,7 +158,13 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown));
     </div>
 
     <div ref="body" class="body" aria-live="polite">
-      <p class="bubble">{{ GREETING }}</p>
+      <div class="greeting">
+        <MascotPortrait character="view" />
+        <div class="greeting-content">
+          <span class="speaker">뷰</span>
+          <p class="bubble">{{ GREETING }}</p>
+        </div>
+      </div>
       <template v-for="message in chat.messages" :key="message.id">
         <p v-if="message.kind === 'text'" class="bubble" :class="{ 'bubble--user': message.role === 'user' }">{{ message.text }}</p>
         <p v-else-if="message.kind === 'warn'" class="bubble bubble--warn">{{ message.text }}</p>
@@ -188,6 +195,21 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown));
 </template>
 
 <style scoped>
+.greeting {
+  --mascot-size: 42px;
+  display: flex;
+  align-items: start;
+  gap: 10px;
+}
+.greeting-content { min-width: 0; }
+.speaker {
+  display: inline-block;
+  margin-bottom: 5px;
+  color: var(--color-text-sub);
+  font-size: 12px;
+  font-weight: 700;
+}
+.greeting .bubble { max-width: 100%; }
 .panel {
   position: fixed;
   right: 32px;

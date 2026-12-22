@@ -8,6 +8,7 @@ import { useChatStore } from '@/stores/chat';
 import { formatOpenMoment, formatSchedule } from '@/utils/format';
 import { clearPreviewPicks, readPreviewPicks, savePreviewPicks } from '@/utils/previewPicks';
 import BaseButton from '@/components/common/BaseButton.vue';
+import VvsMascot from '@/components/common/VvsMascot.vue';
 import PartySelector from '@/components/seat/PartySelector.vue';
 import SeatLegend from '@/components/seat/SeatLegend.vue';
 import SeatMap from '@/components/seat/SeatMap.vue';
@@ -145,6 +146,7 @@ onBeforeUnmount(() => chat.resetContext());
           v-if="venue?.layout && !seatsLoading && !seatsError"
           :layout="venue.layout"
           :focus="venue.mapFocus"
+          :shapes="venue.mapShapes"
           :focus-label="venue.focusLabel"
           :status-by-code="byCode"
           :picked-codes="picked"
@@ -163,7 +165,11 @@ onBeforeUnmount(() => chat.resetContext());
     <aside class="side">
       <h2>고른 자리 {{ picked.length }}/{{ party }}</h2>
       <SelectedSeatList :seats="pickedSeats" />
-      <p v-if="notice" class="notice" role="status">{{ notice }}</p>
+      <div v-if="notice.startsWith('방금 다른 사람이')" class="taken" role="status">
+        <VvsMascot state="taken" :width="170" alt="" />
+        <p>{{ notice }}</p>
+      </div>
+      <p v-else-if="notice" class="notice" role="status">{{ notice }}</p>
       <p v-if="remembered && !notice" class="notice" role="status">미리 골라 둔 자리를 불러왔어요.</p>
       <p class="help">{{ helpText }}</p>
       <BaseButton block :to="viewRoute" :disabled="!ready">{{ party }}석 시야 보기</BaseButton>
@@ -173,6 +179,18 @@ onBeforeUnmount(() => chat.resetContext());
 </template>
 
 <style scoped>
+.taken {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 12px;
+  padding: 12px 16px;
+  background: var(--color-warn-bg);
+  border: 1px solid var(--color-warn-border);
+  border-radius: var(--radius-card-sm);
+  color: var(--color-warn-text);
+}
+.taken p { margin: 0; font-weight: 700; }
 .preview {
   display: flex;
   flex-wrap: wrap;

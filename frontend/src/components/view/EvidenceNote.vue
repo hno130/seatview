@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from 'vue';
 import { evidenceNote } from '@/venue/evidenceNotes';
+import MascotPortrait from '@/components/common/MascotPortrait.vue';
 
 const props = defineProps({
   /** 공연 상세 응답의 evidenceGrade: 'A' | 'B' | 'C' */
@@ -26,8 +27,13 @@ const note = computed(() => evidenceNote(props.grade, props.modelUrl));
     </component>
 
     <div class="body">
-      <p class="reason">{{ note.reason ?? note.body }}</p>
-      <p v-if="note.reason" class="meaning">{{ note.body }}</p>
+      <div class="guide">
+        <MascotPortrait character="venue" />
+        <div class="guide-text">
+          <p class="reason">{{ note.reason ?? note.body }}</p>
+          <p v-if="note.reason" class="meaning">{{ note.body }}</p>
+        </div>
+      </div>
       <div v-if="note.confirmed.length || note.lacking.length" class="lists">
         <div v-if="note.confirmed.length" class="list">
           <h3>확인한 것</h3>
@@ -114,6 +120,17 @@ details[open] .more { display: none; }
   flex-direction: column;
   gap: 10px;
   padding: 14px 16px 16px;
+}
+.guide {
+  --mascot-size: 46px;
+  display: flex;
+  align-items: start;
+  gap: 12px;
+}
+.guide-text {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
 }
 .reason {
   margin: 0;

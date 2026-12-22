@@ -93,3 +93,17 @@ src/
 코드에서 `TODO(문구 확인)`으로 찾는다. S06의 예전 흐름 문구(목업 그대로 둠), 공연 목록의 `CLOSED` 상태, 회차의 "예매 종료"·"매진" 표시.
 
 린트 설정은 넣지 않았다(지시서의 의존성 목록 밖이라 물어본 뒤 넣는다).
+
+## 공연 배치와 구역 평면도
+
+- 좌석이 4,000석을 넘는 곳의 첫 화면은 구역 평면도다(`SeatMap.vue`). 구역 테두리는 좌석 위치에서 바로 그리고, 경기장·코트·무대 윤곽은 생성기의 `focus.mapShapes`를 쓴다. 위층이 아래층과 겹치는 곳이 많아 층을 골라서 본다.
+- 체육관 공연 배치(라이브 아레나, KSPO DOME)에서 무대 뒷벽보다 뒤이거나 벽 바로 옆(3m 안)인 자리는 `src/venue/stageRules.js`가 가려내 배치도에서 뺀다. DB에는 좌석이 그대로 있다. 맞추려면 `docs/seed/seat-metrics-update.sql` 맨 아래의 선택 구문을 쓴다.
+
+## 토스 결제
+
+- 흐름: 결제 화면(S06)에서 `POST /api/payments`로 주문 번호·금액을 받고 → 토스 결제 → 토스가 `/payments/success`로 돌려보내면 `POST /api/payments/confirm`으로 승인한다. 승인이 끝나면 내 예매의 완료 안내로 간다. 실패·중단은 `/payments/fail`.
+- 키: `.env.example`을 `.env.local`로 복사해 `VITE_TOSS_CLIENT_KEY`에 클라이언트 키를 넣는다. 백엔드 `app.toss.secret-key`와 같은 세트여야 한다. 넣은 뒤 개발 서버를 다시 켠다.
+- 키 종류에 따라 방식이 갈린다(`src/payment/toss.js`). `test_gck_`(결제위젯 연동 키)는 결제 화면 안에 결제 수단 칸을 그리고, `test_ck_`(API 개별 연동 키)는 버튼을 누르면 토스 결제창을 띄운다.
+- 키가 없으면 토스를 쓰지 않고 예전처럼 모의 결제(`POST /api/reservations/{id}/pay`)로 끝난다. `npm run dev:mock`도 키가 없으면 모의 결제다.
+- 토스 SDK는 `https://js.tosspayments.com/v2/standard`를 결제 화면에서 스크립트로 불러온다(npm 의존성 없음).
+- 결제한 예매를 취소하면 서버가 토스 환불까지 한다. 환불이 실패하면(502 `REFUND_FAILED`) 예매는 그대로 남고 안내만 띄운다.

@@ -14,7 +14,7 @@ const REALISTIC_SEAT_LIMIT = 4000;
  * 극장은 건물에 무대가 있어서 쓰지 않는다.
  */
 function focusOverlay(generated) {
-  const look = { court: [0x2f6f8f, 0.6, 0], courtLine: [0xf5f5ef, 0.6, 0], stage: [0x17181c, 0.8, 0], screen: [0x0c0d10, 0.5, 0x22324f] };
+  const look = { court: [0x2f6f8f, 0.6, 0], courtLine: [0xf5f5ef, 0.6, 0], stage: [0x50535c, 0.85, 0], screen: [0x0c0d10, 0.5, 0x22324f] };
   const group = new THREE.Group();
   for (const p of generated.focus?.primitives ?? []) {
     const spec = p.kind === 'box' ? look[p.material] : null;
@@ -47,6 +47,35 @@ function disposeObject(object) {
  * @param venue  loadVenue()의 결과 ({ generated, sceneKit, realisticKit, environment })
  * @param seatCode 눈 위치가 될 좌석
  */
+/**
+ * 조명 계산이 깨진 픽셀(숫자가 아닌 값·무한대)을 검은 점 하나로 바꾸는 단계.
+ * 그대로 두면 빛 번짐(블룸)이 그 값을 주변으로 퍼뜨려 화면에 큰 검은 사각형이 생긴다.
+ * 그래픽 카드에 따라 생기기도 하고 안 생기기도 해서, 빛 번짐 바로 앞에서 항상 걸러 낸다.
+ */
+const SanitizeShader = {
+  uniforms: { tDiffuse: { value: null } },
+  vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `
+    uniform sampler2D tDiffuse;
+    varying vec2 vUv;
+    void main() {
+      vec4 c = texture2D(tDiffuse, vUv);
+      bool bad = isnan(c.r) || isnan(c.g) || isnan(c.b) || isinf(c.r) || isinf(c.g) || isinf(c.b);
+      vec3 rgb = bad ? vec3(0.0) : clamp(c.rgb, 0.0, 64.0);
+      gl_FragColor = vec4(rgb, 1.0);
+    }`,
+};
+
+export function addSanitizePass(fx, addons) {
+  const { ShaderPass } = addons;
+  const composer = fx?.composer;
+  if (!ShaderPass || !composer) return;
+  const before = fx.passes?.bloom ?? fx.passes?.output;
+  const index = composer.passes.indexOf(before);
+  if (index < 0) return;
+  composer.insertPass(new ShaderPass(SanitizeShader), index);
+}
+
 export function createSeatScene({ canvas, venue, seatCode }) {
   const { generated, sceneKit, realisticKit, environment, people, postAddons } = venue;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -82,6 +111,7 @@ export function createSeatScene({ canvas, venue, seatCode }) {
   if (realistic?.createRealisticComposer && postAddons) {
     try {
       fx = realistic.createRealisticComposer(THREE, postAddons, renderer, scene, camera);
+      addSanitizePass(fx, postAddons);
     } catch (error) {
       console.warn('후처리를 쓸 수 없어 그대로 그려요.', error);
     }
