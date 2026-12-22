@@ -1,4 +1,53 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="com.ssafy.seatview.booking.dao.HoldDao">
+<mapper namespace="com.ssafy.seatview.booking.dao.PaymentDao">
+
+    <!-- 결제 준비: 주문 번호와 금액은 서버가 정한다 -->
+    <insert id="insertReady" useGeneratedKeys="true" keyProperty="paymentId">
+        INSERT INTO payment (reservation_id, order_id, amount, status)
+        VALUES (#{reservationId}, #{orderId}, #{amount}, 'READY')
+    </insert>
+
+    <select id="findByOrderId" resultType="com.ssafy.seatview.domain.Payment">
+        SELECT payment_id, reservation_id, order_id, payment_key, amount, status,
+               requested_at, approved_at, canceled_at
+          FROM payment
+         WHERE order_id = #{orderId}
+    </select>
+
+    <!-- 승인 전에 결제 행 잠금 (예매 행을 먼저 잠근 뒤에 부른다) -->
+    <select id="findForUpdate" resultType="com.ssafy.seatview.domain.Payment">
+        SELECT payment_id, reservation_id, order_id, payment_key, amount, status,
+               requested_at, approved_at, canceled_at
+          FROM payment
+         WHERE payment_id = #{paymentId}
+           FOR UPDATE
+    </select>
+
+    <update id="markDone">
+        UPDATE payment
+           SET status = 'DONE',
+               payment_key = #{paymentKey},
+               approved_at = NOW()
+         WHERE payment_id = #{paymentId}
+           AND status = 'READY'
+    </update>
+
+    <!-- 환불할 결제: 예매 하나에 DONE은 최대 한 건 (승인은 PENDING 예매에서만 되므로) -->
+    <select id="findDoneByReservationForUpdate" resultType="com.ssafy.seatview.domain.Payment">
+        SELECT payment_id, reservation_id, order_id, payment_key, amount, status,
+               requested_at, approved_at, canceled_at
+          FROM payment
+         WHERE reservation_id = #{reservationId}
+           AND status = 'DONE'
+           FOR UPDATE
+    </select>
+
+    <update id="markCanceled">
+        UPDATE payment
+           SET status = 'CANCELED',
+               canceled_at = NOW()
+         WHERE payment_id = #{paymentId}
+           AND status = 'DONE'
+    </update>
 </mapper>

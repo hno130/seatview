@@ -24,7 +24,10 @@ public enum ErrorCode {
     BOOKING_CLOSED(HttpStatus.CONFLICT, "예매 종료"),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "서버 내부 오류"),
     NOT_IMPLEMENTED(HttpStatus.NOT_IMPLEMENTED, "기능 준비 중"),
-    ALREADY_PROCESSED(HttpStatus.CONFLICT, "이미 처리된 예매");
+    ALREADY_PROCESSED(HttpStatus.CONFLICT, "이미 처리된 예매"),
+    PAYMENT_AMOUNT_MISMATCH(HttpStatus.BAD_REQUEST, "결제 금액 불일치"),
+    PAYMENT_FAILED(HttpStatus.BAD_REQUEST, "결제 승인 실패"),
+    REFUND_FAILED(HttpStatus.BAD_GATEWAY, "환불 실패");
 
     private final HttpStatus status;
     private final String message;

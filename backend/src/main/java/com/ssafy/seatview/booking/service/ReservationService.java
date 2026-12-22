@@ -8,7 +8,6 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.ssafy.seatview.booking.dao.HoldDao;
 import com.ssafy.seatview.booking.dao.ReservationDao;
 import com.ssafy.seatview.booking.dto.ReservationDetail;
 import com.ssafy.seatview.booking.dto.ReservationResponse;
@@ -23,7 +22,9 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class ReservationService {
 	private final ReservationDao rDao;
-	
+	/** 결제 후 취소의 환불 단계 (구현: PaymentService) */
+	private final RefundHandler refundHandler;
+
 	@Transactional(readOnly = true)
 	public ReservationResponse getReservationInfo(Long reservationId, Long memberId) {
 		
@@ -70,6 +71,12 @@ public class ReservationService {
 		}
 		
 		rDao.deleteReservation(reservationId);
+
+		// 결제 후 취소면 환불. 토스 호출이 있는 단계라 DB 변경 다음, 맨 마지막
+		// 환불이 실패하면 예외 하나로 위의 변경까지 전부 롤백된다 (예매 CONFIRMED 그대로)
+		if ("CONFIRMED".equals(r.getStatus())) {
+			refundHandler.refund(reservationId, "사용자 예매 취소");
+		}
 	}
 	
 	// ReservationService

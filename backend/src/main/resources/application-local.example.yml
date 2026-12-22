@@ -10,3 +10,7 @@ app:
     secret: "32자 이상 무작위 문자열 (openssl rand -base64 48)"
   ai:
     api-key: "여기에_GMS_키"
+  toss:
+    # 토스페이먼츠 개발자센터 > API 키 > "주문서형, 결제창형 연동 키"의 시크릿 키 (테스트 키만, test_gsk_로 시작)
+    # 클라이언트 키(test_gck_)는 프런트 .env.local의 VITE_TOSS_CLIENT_KEY에 넣는다
+    secret-key: "test_gsk_여기에_시크릿_키"
