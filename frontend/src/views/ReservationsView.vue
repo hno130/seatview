@@ -124,7 +124,7 @@ onBeforeUnmount(() => booking.clearCompleted());
   color: var(--color-success-text);
 }
 .done svg { flex: 0 0 36px; }
-.done div { display: flex; flex-direction: column; gap: 2px; font-size: 14px; color: #1f4a30; }
+.done div { display: flex; flex-direction: column; gap: 2px; font-size: 14px; color: var(--color-success-text); }
 .done h1 {
   margin: 0;
   font-size: 22px;
@@ -152,7 +152,7 @@ onBeforeUnmount(() => booking.clearCompleted());
   gap: 16px;
   padding: 56px 24px;
   background: var(--color-card);
-  border: 1px dashed #b5bbc8;
+  border: 1px dashed var(--color-border-strong);
   border-radius: var(--radius-card);
   font-size: 16px;
   color: var(--color-text-sub);

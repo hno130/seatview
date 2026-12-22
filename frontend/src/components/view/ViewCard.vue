@@ -4,7 +4,7 @@ import BaseButton from '@/components/common/BaseButton.vue';
 defineProps({
   name: { type: String, required: true },
   priceText: { type: String, default: '' },
-  /** a(주황) | b(파랑) | neutral(묶음) */
+  /** a(빨강) | b(파랑) | neutral(묶음) */
   tone: { type: String, default: 'a' },
   /** 두 자리 비교일 때의 A, B 표시 */
   letter: { type: String, default: null },

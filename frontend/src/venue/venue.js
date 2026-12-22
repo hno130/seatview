@@ -36,6 +36,48 @@ async function loadEnvironment(modelUrl) {
   }
 }
 
+/**
+ * 실사 화면의 관객·출연자 모델. 설정 JSON과 같은 폴더의 people.glb 하나를 모든 장소가 같이 쓴다.
+ * 없거나 못 읽으면 null을 돌려주고, 화면은 생성기가 코드로 빚은 사람 모양으로 그린다.
+ */
+let peoplePromise = null;
+function loadPeople(modelUrl) {
+  const url = modelUrl.replace(/[^/]*$/, 'people.glb');
+  peoplePromise ??= (async () => {
+    try {
+      const head = await fetch(url, { method: 'HEAD' });
+      if (!head.ok || (head.headers.get('content-type') || '').includes('text/html')) return null;
+      const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
+      return (await new GLTFLoader().loadAsync(url)).scene;
+    } catch (error) {
+      console.warn('사람 모델을 읽지 못해 기본 사람 모양으로 그려요.', error);
+      return null;
+    }
+  })();
+  return peoplePromise;
+}
+
+/** 실사 화면 후처리(구석 음영·빛 번짐)에 쓰는 three 부가 모듈. 못 읽으면 null이고 후처리 없이 그린다 */
+async function loadPostAddons() {
+  try {
+    const [a, b, c, d, e, f] = await Promise.all([
+      import('three/addons/postprocessing/EffectComposer.js'),
+      import('three/addons/postprocessing/RenderPass.js'),
+      import('three/addons/postprocessing/GTAOPass.js'),
+      import('three/addons/postprocessing/UnrealBloomPass.js'),
+      import('three/addons/postprocessing/OutputPass.js'),
+      import('three/addons/postprocessing/ShaderPass.js'),
+    ]);
+    return {
+      EffectComposer: a.EffectComposer, RenderPass: b.RenderPass, GTAOPass: c.GTAOPass,
+      UnrealBloomPass: d.UnrealBloomPass, OutputPass: e.OutputPass, ShaderPass: f.ShaderPass,
+    };
+  } catch (error) {
+    console.warn('후처리 모듈을 읽지 못해 후처리 없이 그려요.', error);
+    return null;
+  }
+}
+
 const cache = new Map();
 
 /**
@@ -46,14 +88,16 @@ const cache = new Map();
  */
 function seatMapLayout(generated, { planeAspect = 4 / 3, margin = 0.04, floorGap = 0.05, minRowRatio = 1.1 } = {}) {
   const seats = generated.seats;
-  const upper = seats.filter((seat) => seat.floor === '2F');
-  const lower = seats.filter((seat) => seat.floor !== '2F');
+  // 2층을 아래로 내려 따로 보여 주는 것은 무대를 한쪽에서 보는 극장·영화관만이다. 체육관·경기장은 2층이 1층을 둘러싸므로 평면 그대로 둔다
+  const stacked = ['proscenium', 'screen'].includes(generated.focus?.type);
+  const upper = stacked ? seats.filter((seat) => seat.floor === '2F') : [];
+  const lower = stacked ? seats.filter((seat) => seat.floor !== '2F') : seats;
   const lowerBottom = lower.length ? Math.max(...lower.map((seat) => seat.map.y)) : 0;
   const upperTop = upper.length ? Math.min(...upper.map((seat) => seat.map.y)) : 0;
   const points = seats.map((seat) => ({
     seat,
     x: seat.map.x,
-    y: seat.floor === '2F' && lower.length ? seat.map.y - upperTop + lowerBottom + floorGap : seat.map.y,
+    y: stacked && seat.floor === '2F' && lower.length ? seat.map.y - upperTop + lowerBottom + floorGap : seat.map.y,
   }));
 
   // 같은 열 이웃 좌석 사이(좌석 간격)와 열 사이(열 간격)의 중앙값. 단위는 seat.map과 같다
@@ -76,10 +120,14 @@ function seatMapLayout(generated, { planeAspect = 4 / 3, margin = 0.04, floorGap
   const seatPitch = median(pitches);
   const rowPitch = median(seats.map((seat) => seat.rowDepth).filter(Boolean)) / mapSize;
 
-  const minX = Math.min(...points.map((p) => p.x));
-  const maxX = Math.max(...points.map((p) => p.x));
-  const minY = Math.min(...points.map((p) => p.y));
-  const maxY = Math.max(...points.map((p) => p.y));
+  // 객석이 둘러싼 곳은 무대·경기장 가운데도 판 안에 들어오게 한다(한쪽 스탠드를 비운 공연 배치에서 무대가 판 밖으로 나가지 않게)
+  const focusAt = stacked ? null : focusPoint(generated);
+  const xs = points.map((p) => p.x).concat(focusAt ? [focusAt.x] : []);
+  const ys = points.map((p) => p.y).concat(focusAt ? [focusAt.y] : []);
+  const minX = Math.min(...xs);
+  const maxX = Math.max(...xs);
+  const minY = Math.min(...ys);
+  const maxY = Math.max(...ys);
   const spanX = maxX - minX || 1;
   const spanY = maxY - minY || 1;
   // 세로 압축: 판 비율에 맞추는 값과, 열이 붙지 않는 최소값 중 큰 것(1보다 크게 늘리지는 않는다)
@@ -91,18 +139,34 @@ function seatMapLayout(generated, { planeAspect = 4 / 3, margin = 0.04, floorGap
   const scale = Math.min((planeAspect * (1 - 2 * margin)) / spanX, (1 - 2 * margin) / (spanY * squash));
   const offsetX = (planeAspect - spanX * scale) / 2;
   const offsetY = (1 - spanY * squash * scale) / 2;
-  return points.map(({ seat, x, y }) => ({
+  const project = (x, y) => ({ x: (offsetX + (x - minX) * scale) / planeAspect, y: offsetY + (y - minY) * squash * scale });
+  const layout = points.map(({ seat, x, y }) => ({
     seatCode: seat.seatCode,
-    x: (offsetX + (x - minX) * scale) / planeAspect,
-    y: offsetY + (y - minY) * squash * scale,
+    ...project(x, y),
     kind: seat.kind === 'wheelchair' ? 'WHEELCHAIR' : 'NORMAL',
   }));
+  return { layout, mapFocus: focusAt ? { label: focusLabel(generated), ...project(focusAt.x, focusAt.y) } : null };
+}
+
+/** 무대(없으면 경기장 가운데)의 평면 위치. 생성기의 seat.map과 같은 좌표 */
+function focusPoint(generated) {
+  const stage = (generated.focus?.primitives ?? []).find((p) => p.material === 'stage');
+  return generated.toMap?.(stage?.center.x ?? 0, stage?.center.z ?? 0) ?? null;
+}
+
+/** 관객이 바라보는 것의 이름 */
+function focusLabel(generated) {
+  const type = generated.focus?.type;
+  if (type === 'screen') return '스크린';
+  if (type === 'diamond' || type === 'pitch') return '그라운드';
+  if (type === 'court') return (generated.focus.primitives ?? []).some((p) => p.material === 'stage') ? '무대' : '코트';
+  return '무대';
 }
 
 /**
  * 장소 하나의 객석을 준비한다.
- * @returns {{ layout: {seatCode, x, y, kind}[] | null, generated: object | null, sceneKit: object | null,
- *             realisticKit: object | null, environment: object | null }}
+ * @returns {{ layout: {seatCode, x, y, kind}[] | null, mapFocus: {label, x, y} | null, focusLabel: string, generated: object | null, sceneKit: object | null,
+ *             realisticKit: object | null, environment: object | null, people: object | null, postAddons: object | null }}
  *   layout 2D 배치도 좌표(0~1), generated 생성기의 장소 객체(3D용), sceneKit three/scene.js 모듈,
  *   realisticKit three/realistic.js 모듈, environment 공식 3D(실사 화면용)
  */
@@ -121,17 +185,24 @@ async function build({ modelUrl, layout }) {
     });
     // 공연 상세 응답에 layout이 없으면 설정의 기본 배치(우리금융아트홀은 forestage)를 쓴다.
     const generated = generateVenue(config, layout ? { layout } : undefined);
-    const [sceneKit, realisticKit, environment] = await Promise.all([
+    const [sceneKit, realisticKit, environment, people, postAddons] = await Promise.all([
       loadSceneKit ? loadSceneKit() : null,
       loadRealisticKit ? loadRealisticKit() : null,
       loadRealisticKit ? loadEnvironment(modelUrl) : null,
+      loadRealisticKit ? loadPeople(modelUrl) : null,
+      loadRealisticKit ? loadPostAddons() : null,
     ]);
+    const { layout: seatLayout, mapFocus } = seatMapLayout(generated);
     return {
-      layout: seatMapLayout(generated),
+      layout: seatLayout,
+      mapFocus,                             // 배치도에 무대·경기장 위치를 표시할 점(극장·영화관은 null)
+      focusLabel: focusLabel(generated),    // '무대' | '스크린' | '코트' | '그라운드'
       generated,
       sceneKit,
       realisticKit,   // 실사 화면(three/realistic.js). 없으면 기본 화면
       environment,    // 공식 3D(GLTF scene). 없으면 null
+      people,         // 사람 모델(GLTF scene). 없으면 null
+      postAddons,     // 후처리용 three 부가 모듈. 없으면 null
     };
   }
   if (USE_MOCK) {

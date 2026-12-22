@@ -24,13 +24,18 @@ const chat = useChatStore();
   gap: 8px;
   min-height: 48px;
   padding: 0 20px;
-  border: 0;
+  border: 1px solid var(--color-border-nav);
   border-radius: var(--radius-pill);
-  background: var(--color-ai);
-  color: #ffffff;
+  background: var(--color-card);
+  color: var(--color-text);
   font-weight: 700;
   cursor: pointer;
   box-shadow: var(--shadow-float);
+}
+.launcher svg { color: var(--color-accent); }
+.launcher:hover {
+  background: var(--color-soft);
+  border-color: var(--color-accent);
 }
 @media (max-width: 640px) {
   .launcher { right: 16px; bottom: 16px; }

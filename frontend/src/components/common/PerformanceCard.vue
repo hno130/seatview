@@ -33,9 +33,10 @@ const attrs = computed(() =>
 
 <template>
   <component :is="tag" v-bind="attrs" class="card">
-    <PosterBlock :title="performance.title" :poster-url="performance.posterUrl" :tone="tone" />
+    <PosterBlock :title="performance.title" :poster-url="performance.posterUrl" :tone="tone">
+      <h3 class="title">{{ performance.title }}</h3>
+    </PosterBlock>
     <div class="body">
-      <span class="title">{{ performance.title }}</span>
       <span class="sub">{{ performance.venueName }} · {{ performance.runningMinutes }}분</span>
       <span class="sub">{{ view.line }}</span>
       <span class="pill" :class="{ 'pill--on': view.onSale }">{{ view.pill }}</span>
@@ -55,25 +56,29 @@ const attrs = computed(() =>
   color: var(--color-text);
 }
 a.card:hover {
-  border-color: var(--color-border-strong);
+  border-color: var(--color-accent);
   color: var(--color-text);
 }
 .body {
+  flex: 1;
   display: flex;
   flex-direction: column;
   gap: 6px;
   padding: 18px 20px 20px;
 }
 .title {
-  font-weight: 700;
-  font-size: 16px;
+  margin: 0;
+  font-weight: 800;
+  font-size: clamp(20px, 2.1vw, 31px);
+  letter-spacing: -0.035em;
+  line-height: 1.23;
 }
 .sub {
   color: var(--color-text-sub);
   font-size: 14px;
 }
 .pill {
-  margin-top: 8px;
+  margin-top: auto;
   align-self: flex-start;
   padding: 6px 12px;
   border-radius: var(--radius-pill);
@@ -83,7 +88,8 @@ a.card:hover {
   font-weight: 700;
 }
 .pill--on {
-  background: var(--color-pill-blue-bg);
-  color: var(--color-b-text);
+  background: var(--color-accent-bg);
+  color: var(--color-accent);
 }
+.sub + .sub { margin-bottom: 8px; }
 </style>

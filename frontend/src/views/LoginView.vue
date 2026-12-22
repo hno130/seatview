@@ -158,7 +158,7 @@ async function submit() {
   border: 1px solid var(--color-info-border);
   border-radius: var(--radius-card-sm);
   font-size: 14px;
-  color: var(--color-ai);
+  color: var(--color-accent);
 }
 .banner svg { flex: 0 0 24px; }
 .banner div { display: flex; flex-direction: column; gap: 2px; }

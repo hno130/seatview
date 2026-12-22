@@ -44,7 +44,7 @@ const attrs = computed(() => (tag.value === 'button' ? { type: 'button', disable
 
 .button--primary { background: var(--color-primary); color: var(--color-on-primary); }
 .button--secondary { background: var(--color-card); border-color: var(--color-border-strong); color: var(--color-text); }
-.button--danger { background: var(--color-danger); border-color: var(--color-danger); color: #ffffff; }
+.button--danger { background: var(--color-danger-button); border-color: var(--color-danger-button); color: var(--color-on-primary); }
 .button--a { background: var(--color-a-button); color: #ffffff; }
 .button--b { background: var(--color-b-button); color: #ffffff; }
 
@@ -54,6 +54,19 @@ const attrs = computed(() => (tag.value === 'button' ? { type: 'button', disable
   color: var(--color-on-disabled);
   cursor: not-allowed;
 }
-a.button:hover { color: inherit; }
-a.button--primary:hover, a.button--a:hover, a.button--b:hover { color: #ffffff; }
+.button--primary:not(:disabled):hover,
+.button--a:not(:disabled):hover {
+  background: var(--color-primary-hover);
+  color: var(--color-on-primary);
+}
+.button--secondary:not(:disabled):hover {
+  background: var(--color-soft);
+  color: var(--color-text);
+  border-color: var(--color-accent);
+}
+.button--danger:not(:disabled):hover,
+.button--b:not(:disabled):hover {
+  color: var(--color-on-primary);
+  border-color: currentColor;
+}
 </style>

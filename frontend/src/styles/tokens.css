@@ -1,59 +1,65 @@
-/* 목업에서 뽑은 디자인 토큰. 컴포넌트는 이 변수만 쓴다. */
 :root {
-  --color-page: #f4f5f7;
-  --color-card: #ffffff;
-  --color-soft: #f7f8fa;
-  --color-text: #14171f;
-  --color-text-sub: #4a5160;
-  --color-border: #e1e4ea;
-  --color-border-strong: #8a92a2;
-  --color-border-nav: #c9ced8;
-  --color-divider: #eef0f4;
+  color-scheme: dark;
 
-  --color-primary: #14171f;
+  --color-page: #0d0c0d;
+  --color-card: #181517;
+  --color-soft: #211b1e;
+  --color-text: #f8f1ec;
+  --color-text-sub: #c9b9bd;
+  --color-border: #382d32;
+  --color-border-strong: #806b73;
+  --color-border-nav: #57464e;
+  --color-divider: #32282d;
+
+  --color-primary: #bd243b;
+  --color-primary-hover: #d02c46;
+  --color-accent: #ff7787;
+  --color-accent-bg: #391a23;
   --color-on-primary: #ffffff;
-  --color-disabled: #d5d9e0;
-  --color-on-disabled: #4a5160;
+  --color-disabled: #30282b;
+  --color-on-disabled: #ab9aa0;
 
-  --color-a: #c2571a;
-  --color-a-button: #b04e16;
-  --color-a-text: #9a4312;
-  --color-b: #2f5fc4;
-  --color-b-button: #2b55b0;
-  --color-b-text: #1f4aa8;
+  --color-a: #eb4c66;
+  --color-a-button: #bd243b;
+  --color-a-text: #ff8d9d;
+  --color-b: #7baaff;
+  --color-b-button: #305396;
+  --color-b-text: #a7c4ff;
 
-  --seat-free-bg: #ffffff;
-  --seat-free-border: #7c8494;
-  --seat-sold: #c3c8d2;
-  --seat-held: #e3c98b;
-  --seat-ai-bg: #cfebd9;
-  --seat-ai-border: #1e6b3f;
-  --seat-wheel-bg: #dce6f5;
-  --seat-wheel-border: #4a6fb3;
+  --seat-free-bg: #302a2d;
+  --seat-free-border: #98868f;
+  --seat-sold: #52464d;
+  --seat-held: #d5a15a;
+  --seat-ai-bg: #95d9af;
+  --seat-ai-border: #337651;
+  --seat-wheel-bg: #263c58;
+  --seat-wheel-border: #8eb5ed;
 
-  --color-success-bg: #e7f4ec;
-  --color-success-border: #a9d5ba;
-  --color-success-text: #1e6b3f;
-  --color-warn-bg: #fff6e0;
-  --color-warn-border: #e3c98b;
-  --color-warn-text: #5a4a1e;
-  --color-info-bg: #eef3fc;
-  --color-info-border: #bfd0f0;
-  --color-info-text: #33415c;
-  --color-danger: #a3261b;
-  --color-ai: #2b55b0;
-  --color-pill-blue-bg: #e6eefb;
-  --color-pill-gray-bg: #eceef2;
+  --color-success-bg: #132c20;
+  --color-success-border: #37694d;
+  --color-success-text: #a6e2bc;
+  --color-warn-bg: #332619;
+  --color-warn-border: #805a30;
+  --color-warn-text: #f7cc93;
+  --color-info-bg: #192438;
+  --color-info-border: #3b5279;
+  --color-info-text: #b9d0f9;
+  --color-danger: #e65c70;
+  --color-danger-button: #a92238;
+  --color-ai: #623245;
+  --color-pill-gray-bg: #30272b;
 
-  --radius-input: 8px;
-  --radius-button: 10px;
-  --radius-card: 14px;
-  --radius-card-sm: 12px;
-  --radius-popup: 16px;
+  --radius-input: 7px;
+  --radius-button: 7px;
+  --radius-card: 12px;
+  --radius-card-sm: 8px;
+  --radius-popup: 14px;
   --radius-pill: 999px;
 
   --font-family: 'Noto Sans KR', system-ui, sans-serif;
-  --shadow-float: 0 6px 18px rgba(20, 23, 31, 0.25);
-  --shadow-popup: 0 12px 32px rgba(20, 23, 31, 0.18);
-  --overlay: rgba(20, 23, 31, 0.6);
+  --content-width: 1240px;
+  --gutter: clamp(18px, 4.5vw, 48px);
+  --shadow-float: 0 8px 24px rgb(0 0 0 / 0.45);
+  --shadow-popup: 0 16px 48px rgb(0 0 0 / 0.55);
+  --overlay: rgb(0 0 0 / 0.72);
 }

@@ -19,7 +19,7 @@ a {
   color: var(--color-text);
 }
 a:hover {
-  color: var(--color-b);
+  color: var(--color-accent);
 }
 
 button,
@@ -30,8 +30,8 @@ select {
 }
 
 :focus-visible {
-  outline: 3px solid var(--color-b);
-  outline-offset: 2px;
+  outline: 2px solid var(--color-accent);
+  outline-offset: 3px;
 }
 
 .page {
@@ -93,7 +93,7 @@ select {
 }
 
 .skeleton {
-  background: linear-gradient(90deg, #e9ebef 25%, #f3f4f6 37%, #e9ebef 63%);
+  background: linear-gradient(90deg, var(--color-card) 25%, var(--color-soft) 37%, var(--color-card) 63%);
   background-size: 400% 100%;
   animation: skeleton 1.4s ease infinite;
   border-radius: var(--radius-card);

@@ -5,6 +5,8 @@ import SeatMap from '@/components/seat/SeatMap.vue';
 
 defineProps({
   layout: { type: Array, required: true },
+  focus: { type: Object, default: null },
+  focusLabel: { type: String, default: '무대' },
   statusByCode: { type: Map, required: true },
   /** 지금 보고 있는 A 자리 */
   aCode: { type: String, required: true },
@@ -15,7 +17,7 @@ const emit = defineEmits(['pick', 'close']);
 
 <template>
   <ConfirmDialog title="비교할 자리를 골라 주세요" label="비교할 자리 고르기" :max-width="800" @close="emit('close')">
-    <template #subtitle>자리를 누르면 바로 두 화면을 나란히 보여 줘요. 주황색이 지금 보고 있는 A 자리예요.</template>
+    <template #subtitle>자리를 누르면 바로 두 화면을 나란히 보여 줘요. 빨간색이 지금 보고 있는 A 자리예요.</template>
     <template #head-action>
       <button type="button" class="close" aria-label="닫기" @click="emit('close')">
         <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
@@ -24,6 +26,8 @@ const emit = defineEmits(['pick', 'close']);
     <SeatMap
       size="sm"
       :layout="layout"
+      :focus="focus"
+      :focus-label="focusLabel"
       :status-by-code="statusByCode"
       :picked-codes="[aCode]"
       :locked-codes="[aCode]"

@@ -1,10 +1,10 @@
 <script setup>
-import { computed, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
-import { confirmPayment, releaseHold } from '@/api/bookings';
+import { cancelReservation, confirmPayment, fetchReservation } from '@/api/bookings';
 import { useBookingStore } from '@/stores/booking';
 import { useToastStore } from '@/stores/toast';
-import { formatSchedule, formatWon, gradeLabel, seatName, toDate } from '@/utils/format';
+import { formatSchedule, formatWon, gradeLabel, seatName } from '@/utils/format';
 import BaseButton from '@/components/common/BaseButton.vue';
 import HoldTimer from '@/components/booking/HoldTimer.vue';
 
@@ -14,18 +14,44 @@ const router = useRouter();
 const booking = useBookingStore();
 const toast = useToastStore();
 
-// 이 화면에 들어온 시점에 예매는 확정(선점)돼 있다. 내용은 선점 응답과 함께 스토어에 있다.
-const hold = computed(() => (booking.hold?.reservationId === Number(props.reservationId) ? booking.hold : null));
-const expired = ref(hold.value ? toDate(hold.value.heldUntil) <= new Date() : false);
+// 이 화면에 들어온 시점에 예매는 확정(선점)돼 있다. 내용은 서버의 예매(GET /reservations/{id})로 그린다.
+const reservation = ref(null);
+const loading = ref(true);
+const expired = ref(false);
 const paying = ref(false);
 const leaving = ref(false);
 
-const seatCount = computed(() => hold.value?.seats.length ?? 0);
-const seatsRoute = computed(() => ({
-  name: 'seats',
-  params: { scheduleId: hold.value.scheduleId },
-  query: { performanceId: hold.value.performanceId, party: seatCount.value },
-}));
+const seatCount = computed(() => reservation.value?.seats.length ?? 0);
+// 예매 응답에는 회차 번호가 없다. 방금 선점하고 온 경우에만 스토어의 값으로 좌석 화면 주소를 만든다.
+const seatsRoute = computed(() => {
+  const saved = booking.hold?.reservationId === Number(props.reservationId) ? booking.hold : null;
+  if (!saved) return { name: 'performances' };
+  return {
+    name: 'seats',
+    params: { scheduleId: saved.scheduleId },
+    query: { performanceId: saved.performanceId, party: seatCount.value },
+  };
+});
+
+async function load() {
+  loading.value = true;
+  try {
+    const found = await fetchReservation(props.reservationId);
+    if (found.status === 'CONFIRMED') {
+      await router.replace({ name: 'reservations' });
+      return;
+    }
+    if (found.status === 'CANCELLED') return;
+    expired.value = found.status === 'EXPIRED';
+    reservation.value = found;
+  } catch (error) {
+    // 없는 예매(404)와 남의 예매(403)는 아래의 빈 화면으로 안내한다.
+    if (![401, 403, 404].includes(error.status)) toast.show(error.message);
+  } finally {
+    loading.value = false;
+  }
+}
+onMounted(load);
 
 // TODO(문구 확인): 아래 안내 문구는 예전 흐름 그대로다. 팀 확인 전까지 목업대로 둔다.
 const bannerTitle = computed(() => {
@@ -42,12 +68,18 @@ async function pay() {
   if (paying.value || expired.value) return;
   paying.value = true; // 응답이 올 때까지 버튼을 꺼서 두 번 눌리지 않게 한다.
   try {
-    await confirmPayment(hold.value);
-    booking.complete();
+    const paid = await confirmPayment(props.reservationId);
+    booking.complete(paid);
     await router.replace({ name: 'reservations', query: { done: props.reservationId } });
   } catch (error) {
-    if (error.code === 'HOLD_EXPIRED') expired.value = true;
-    else if (error.status !== 401) toast.show(error.message);
+    if (error.code === 'HOLD_EXPIRED') {
+      expired.value = true;
+    } else if (error.code === 'ALREADY_PROCESSED') {
+      toast.show(error.message);
+      await router.replace({ name: 'reservations' });
+    } else if (error.status !== 401) {
+      toast.show(error.message);
+    }
     paying.value = false;
   }
 }
@@ -57,9 +89,10 @@ async function cancel() {
   leaving.value = true;
   const target = seatsRoute.value;
   try {
-    await releaseHold(hold.value);
-  } catch {
-    // 선점은 만료 시각이 지나면 스스로 풀린다.
+    await cancelReservation(props.reservationId);
+  } catch (error) {
+    if (error.status === 401) return;
+    // 취소하지 못해도 선점은 만료 시각이 지나면 스스로 풀린다.
   }
   booking.clearHold();
   await router.replace(target);
@@ -74,8 +107,9 @@ async function pickAgain() {
 
 <template>
   <main class="page payment">
-    <div v-if="!hold" class="empty">
-      <p>확인할 예매가 없어요. 이미 결제했거나 선점 시간이 끝났을 수 있어요.</p>
+    <div v-if="loading" class="skeleton loading" aria-busy="true" />
+    <div v-else-if="!reservation" class="empty">
+      <p>확인할 예매가 없어요. 이미 취소했거나 없는 예매예요.</p>
       <BaseButton size="md" :to="{ name: 'reservations' }">내 예매 보기</BaseButton>
     </div>
 
@@ -85,7 +119,7 @@ async function pickAgain() {
           <span class="banner-title">{{ bannerTitle }}</span>
           <span>{{ bannerText }}</span>
         </div>
-        <HoldTimer :held-until="hold.heldUntil" @expire="expired = true" />
+        <HoldTimer :held-until="reservation.expiresAt" @expire="expired = true" />
       </div>
 
       <section class="card">
@@ -93,19 +127,19 @@ async function pickAgain() {
         <h1>예매 내용을 확인해 주세요</h1>
         <dl>
           <dt>공연</dt>
-          <dd>{{ hold.performanceTitle }}</dd>
+          <dd>{{ reservation.performanceTitle }}</dd>
           <dt>장소</dt>
-          <dd>{{ hold.venueName }}</dd>
+          <dd>{{ reservation.venueName }}</dd>
           <dt>회차</dt>
-          <dd>{{ formatSchedule(hold.startAt) }}</dd>
+          <dd>{{ formatSchedule(reservation.startAt) }}</dd>
           <dt>좌석</dt>
           <dd class="seat-lines">
-            <span v-for="seat in hold.seats" :key="seat.seatCode">{{ seatName(seat.seatCode) }} ({{ gradeLabel(seat.gradeName) }})</span>
+            <span v-for="seat in reservation.seats" :key="seat.seatCode">{{ seatName(seat.seatCode) }} ({{ gradeLabel(seat.gradeName) }})</span>
           </dd>
         </dl>
         <div class="total">
           <span>결제할 금액</span>
-          <strong>{{ formatWon(hold.totalPrice) }}</strong>
+          <strong>{{ formatWon(reservation.totalPrice) }}</strong>
         </div>
       </section>
 
@@ -215,6 +249,10 @@ dd { font-weight: 500; }
 }
 .main-action { flex: 2 1 240px; min-height: 54px; }
 .sub-action { flex: 1 1 160px; min-height: 54px; }
+.loading {
+  height: 360px;
+  border-radius: var(--radius-card);
+}
 .empty {
   display: flex;
   flex-direction: column;

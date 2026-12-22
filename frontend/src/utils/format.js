@@ -43,6 +43,14 @@ export function formatOpenAt(value) {
   return `${pad2(d.getMonth() + 1)}/${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())} 오픈`;
 }
 
+/** "12월 25일 오전 10시" (예매가 열리는 시각을 문장 안에 쓸 때) */
+export function formatOpenMoment(value) {
+  const d = toDate(value);
+  const h = d.getHours();
+  const minutes = d.getMinutes() ? ` ${d.getMinutes()}분` : '';
+  return `${d.getMonth() + 1}월 ${d.getDate()}일 ${h < 12 ? '오전' : '오후'} ${h % 12 || 12}시${minutes}`;
+}
+
 /** "12월 7일 오픈" */
 export function formatOpenDay(value) {
   const d = toDate(value);
@@ -55,18 +63,33 @@ export function parseSeatCode(code) {
   return { floor, section, row, number: Number(number), wheelchair: row === 'WH' };
 }
 
+/** 층 이름: "1F" → "1층", "FL" → "플로어" */
+export function floorName(floor) {
+  if (floor === 'FL') return '플로어';
+  return String(floor).replace(/F$/, '층');
+}
+
+/** 열 이름: "07" → "7", "A" → "A" (영화관·일부 극장은 글자 열이다) */
+export function rowName(row) {
+  return /^\d+$/.test(String(row)) ? String(Number(row)) : String(row);
+}
+
+/** 구역 이름: "1층 B구역", "플로어 A구역" */
+export function sectionName(floor, section) {
+  return `${floorName(floor)} ${section}구역`;
+}
+
 /** "1층 B구역 16열 22번". 화면에는 코드를 보여 주지 않는다. */
 export function seatName(code) {
   const s = parseSeatCode(code);
-  const floor = s.floor.replace('F', '층');
-  if (s.wheelchair) return `${floor} ${s.section}구역 휠체어석 ${s.number}번`;
-  return `${floor} ${s.section}구역 ${Number(s.row)}열 ${s.number}번`;
+  if (s.wheelchair) return `${sectionName(s.floor, s.section)} 휠체어석 ${s.number}번`;
+  return `${sectionName(s.floor, s.section)} ${rowName(s.row)}열 ${s.number}번`;
 }
 
 /** "16열 22번" (같은 구역 안에서 짧게) */
 export function seatShortName(code) {
   const s = parseSeatCode(code);
-  return s.wheelchair ? `휠체어석 ${s.number}번` : `${Number(s.row)}열 ${s.number}번`;
+  return s.wheelchair ? `휠체어석 ${s.number}번` : `${rowName(s.row)}열 ${s.number}번`;
 }
 
 export function gradeLabel(gradeName) {

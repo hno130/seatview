@@ -12,6 +12,8 @@ const props = defineProps({
   /** 관객을 앉히지 않을 좌석 코드 (비교 중인 자리들) */
   excludeCodes: { type: Array, default: () => [] },
   evidenceGrade: { type: String, default: null },
+  /** 시선을 처음으로 돌리는 버튼 글자: '무대 보기' · '스크린 보기' · '그라운드 보기' */
+  resetLabel: { type: String, default: '무대 보기' },
   alt: { type: String, required: true },
   showHint: { type: Boolean, default: false },
   height: { type: Number, default: 300 },
@@ -28,6 +30,35 @@ const drawing = ref(false);
 let seatScene = null;
 let observer = null;
 let drag = null;
+
+// 크게 보기: 브라우저 전체 화면을 쓰고, 지원하지 않는 기기(아이폰 사파리 등)에서는 창을 가득 채운다.
+const full = ref(false);
+let nativeFull = false;
+
+function onFullscreenChange() {
+  if (!nativeFull) return;
+  if (document.fullscreenElement !== box.value) {
+    nativeFull = false;
+    full.value = false;
+  }
+}
+async function toggleFull() {
+  if (full.value) {
+    if (nativeFull && document.fullscreenElement) await document.exitFullscreen().catch(() => {});
+    nativeFull = false;
+    full.value = false;
+    return;
+  }
+  if (box.value?.requestFullscreen) {
+    try {
+      await box.value.requestFullscreen();
+      nativeFull = true;
+    } catch {
+      nativeFull = false;
+    }
+  }
+  full.value = true;
+}
 
 const can3d = () => Boolean(props.venue?.generated && props.venue?.sceneKit);
 
@@ -60,8 +91,15 @@ function teardown() {
   seatScene = null;
 }
 
-onMounted(setup);
-onBeforeUnmount(teardown);
+onMounted(() => {
+  document.addEventListener('fullscreenchange', onFullscreenChange);
+  setup();
+});
+onBeforeUnmount(() => {
+  document.removeEventListener('fullscreenchange', onFullscreenChange);
+  if (nativeFull && document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  teardown();
+});
 watch(() => [props.venue, props.seatCode], setup);
 watch(() => [props.yaw, props.pitch], () => seatScene?.setLook(props.yaw, props.pitch));
 watch(() => [props.crowd, props.excludeCodes], () => seatScene?.setAudience(props.crowd, props.excludeCodes), { deep: true });
@@ -81,6 +119,11 @@ function onPointerUp() {
 }
 function onKeydown(event) {
   const moves = { ArrowLeft: [-KEY_STEP, 0], ArrowRight: [KEY_STEP, 0], ArrowUp: [0, KEY_STEP], ArrowDown: [0, -KEY_STEP] };
+  if (event.key === 'Escape' && full.value) {
+    event.preventDefault();
+    toggleFull();
+    return;
+  }
   const move = moves[event.key];
   if (!move) return;
   event.preventDefault();
@@ -92,10 +135,11 @@ function onKeydown(event) {
   <div
     ref="box"
     class="view"
+    :class="{ 'is-full': full }"
     role="img"
     tabindex="0"
     :aria-label="alt"
-    :style="{ height: `${height}px` }"
+    :style="full ? null : { height: `${height}px` }"
     @pointerdown="onPointerDown"
     @pointermove="onPointerMove"
     @pointerup="onPointerUp"
@@ -109,10 +153,23 @@ function onKeydown(event) {
       3D 시야를 그릴 수 없어요.<br />좌석 생성기가 아직 저장소에 없어요.
     </p>
 
-    <span v-if="evidenceGrade" class="badge">
+    <span v-if="evidenceGrade" class="badge" :class="`badge--${evidenceGrade}`">
       <span class="badge-grade">{{ evidenceGrade }}</span>예상 시야 · 근거 등급 {{ evidenceGrade }}
     </span>
-    <button type="button" class="reset" @pointerdown.stop @click="emit('reset')">무대 보기</button>
+    <button type="button" class="reset" @pointerdown.stop @click="emit('reset')">{{ resetLabel }}</button>
+    <button
+      v-if="can3d() && !failed"
+      type="button"
+      class="full"
+      :aria-label="full ? '크게 보기 닫기' : '크게 보기'"
+      :title="full ? '크게 보기 닫기' : '크게 보기'"
+      @pointerdown.stop
+      @keydown.stop
+      @click="toggleFull"
+    >
+      <svg v-if="!full" aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M3 7V3h4M11 3h4v4M15 11v4h-4M7 15H3v-4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+      <svg v-else aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M7 3v4H3M15 7h-4V3M11 15v-4h4M3 11h4v4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+    </button>
     <span v-if="showHint" class="hint">드래그해서 둘러보세요</span>
   </div>
 </template>
@@ -157,10 +214,14 @@ function onKeydown(event) {
   padding: 4px 10px 4px 5px;
   border-radius: var(--radius-pill);
   background: var(--color-success-bg);
-  color: #1f4a30;
+  color: var(--color-success-text);
   font-size: 12px;
   font-weight: 700;
 }
+.badge--B { background: var(--color-warn-bg); color: var(--color-warn-text); }
+.badge--B .badge-grade { background: var(--color-warn-text); color: var(--color-warn-bg); }
+.badge--C { background: var(--color-pill-gray-bg); color: var(--color-danger); }
+.badge--C .badge-grade { background: var(--color-danger); color: var(--color-pill-gray-bg); }
 .badge-grade {
   width: 18px;
   height: 18px;
@@ -181,6 +242,29 @@ function onKeydown(event) {
   font-size: 13px;
   font-weight: 700;
   cursor: pointer;
+  background: var(--color-card);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-input);
+}
+.view.is-full {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+}
+.full {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  width: 40px;
+  height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  color: var(--color-text, #14161f);
   background: var(--color-card);
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-input);

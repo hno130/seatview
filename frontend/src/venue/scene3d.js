@@ -7,6 +7,31 @@ const rad = (deg) => (deg * Math.PI) / 180;
 const UP = new THREE.Vector3(0, 1, 0);
 const RIGHT = new THREE.Vector3(1, 0, 0);
 
+const REALISTIC_SEAT_LIMIT = 4000;
+
+/**
+ * 공식 3D 건물에는 코트 선과 공연 무대가 없다. 설정이 만든 상자(코트·선·무대·화면)를 건물 바닥 위에 얹는다.
+ * 극장은 건물에 무대가 있어서 쓰지 않는다.
+ */
+function focusOverlay(generated) {
+  const look = { court: [0x2f6f8f, 0.6, 0], courtLine: [0xf5f5ef, 0.6, 0], stage: [0x17181c, 0.8, 0], screen: [0x0c0d10, 0.5, 0x22324f] };
+  const group = new THREE.Group();
+  for (const p of generated.focus?.primitives ?? []) {
+    const spec = p.kind === 'box' ? look[p.material] : null;
+    if (!spec) continue;
+    const mesh = new THREE.Mesh(
+      new THREE.BoxGeometry(p.size.x, p.size.y, p.size.z),
+      new THREE.MeshStandardMaterial({ color: spec[0], roughness: spec[1], emissive: spec[2] }),
+    );
+    // 얇은 판(코트·선)은 건물 바닥과 겹쳐 깜빡이지 않게 3cm 띄운다
+    mesh.position.set(p.center.x, p.center.y + (p.size.y < 0.1 ? 0.03 : 0), p.center.z);
+    mesh.rotation.y = p.rotY ?? 0;
+    mesh.receiveShadow = true;
+    group.add(mesh);
+  }
+  return group;
+}
+
 /** 관객처럼 이 화면이 혼자 쓰는 것을 지운다 */
 function disposeObject(object) {
   object.traverse((child) => {
@@ -23,18 +48,23 @@ function disposeObject(object) {
  * @param seatCode 눈 위치가 될 좌석
  */
 export function createSeatScene({ canvas, venue, seatCode }) {
-  const { generated, sceneKit, realisticKit, environment } = venue;
+  const { generated, sceneKit, realisticKit, environment, people, postAddons } = venue;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(60, 1, 0.05, 500);
 
+  // 무대를 한쪽에서 보는 극장·영화관은 공연 조명(객석이 어둡다), 체육관·경기장은 객석까지 밝은 조명
+  const indoorShow = ['proscenium', 'screen'].includes(generated.focus?.type);
+  // 공식 3D가 없는 큰 경기장은 의자를 하나하나 자세히 그리면 삼각형이 수백만 개라 기본 화면으로 그린다
+  const realistic = realisticKit && (environment || generated.seats.length <= REALISTIC_SEAT_LIMIT) ? realisticKit : null;
   let venueObject;
-  if (realisticKit) {
+  if (realistic) {
     scene.background = new THREE.Color(0x07070a);
     // 조명·톤 매핑·그림자도 여기서 설정된다. 카메라 둘레 의자만 자세히 그리는 처리도 scene에 걸린다
-    venueObject = realisticKit.buildRealisticVenue(THREE, generated, { renderer, scene, environment, lighting: 'show' });
+    venueObject = realistic.buildRealisticVenue(THREE, generated, { renderer, scene, environment, people, lighting: indoorShow ? 'show' : 'house' });
+    if (venueObject.userData.source === 'official' && !indoorShow) scene.add(focusOverlay(generated));
   } else {
     scene.background = new THREE.Color(0x24252b);
     sceneKit.addDefaultLights(THREE, scene);
@@ -47,8 +77,50 @@ export function createSeatScene({ canvas, venue, seatCode }) {
   const baseQuaternion = camera.quaternion.clone();
   let audience = null;
 
+  // 실사 화면은 구석 음영·빛 번짐 후처리를 거쳐 그린다. 기기가 지원하지 않으면 그대로 그린다
+  let fx = null;
+  if (realistic?.createRealisticComposer && postAddons) {
+    try {
+      fx = realistic.createRealisticComposer(THREE, postAddons, renderer, scene, camera);
+    } catch (error) {
+      console.warn('후처리를 쓸 수 없어 그대로 그려요.', error);
+    }
+  }
+
+  // 객석은 움직이지 않으므로 그림자는 내용이 바뀔 때만 다시 그린다(관객을 켜고 끌 때).
+  renderer.shadowMap.autoUpdate = false;
+  renderer.shadowMap.needsUpdate = true;
+
+  let frame = 0;
+  let settle = 0;
+  let disposed = false;
+
+  /** 제대로 그리기: 후처리까지 */
   function render() {
-    renderer.render(scene, camera);
+    if (disposed) return;
+    cancelAnimationFrame(frame);
+    clearTimeout(settle);
+    frame = 0;
+    if (fx) fx.render();
+    else renderer.render(scene, camera);
+  }
+
+  /**
+   * 돌리는 동안 그리기. 포인터 이동은 화면 주사율보다 자주 오므로 한 프레임에 한 번만 그리고,
+   * 무거운 후처리는 건너뛴다. 손을 멈추면 후처리까지 다시 그린다.
+   */
+  function renderWhileMoving() {
+    if (disposed) return;
+    clearTimeout(settle);
+    if (frame) return;
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      if (disposed) return;
+      renderer.render(scene, camera);
+      // 느린 기기에서 돌리는 도중에 무거운 그리기가 끼어들지 않도록, 그린 뒤부터 잰다
+      clearTimeout(settle);
+      settle = setTimeout(render, 180);
+    });
   }
 
   return {
@@ -57,7 +129,7 @@ export function createSeatScene({ canvas, venue, seatCode }) {
       const yaw = new THREE.Quaternion().setFromAxisAngle(UP, rad(-yawDeg));
       const pitch = new THREE.Quaternion().setFromAxisAngle(RIGHT, rad(pitchDeg));
       camera.quaternion.copy(yaw).multiply(baseQuaternion).multiply(pitch);
-      render();
+      renderWhileMoving();
     },
     /** 다른 자리에 관객을 앉힌다. exclude: 비워 둘 좌석 코드(보고 있는 자리들) */
     setAudience(visible, exclude) {
@@ -67,24 +139,30 @@ export function createSeatScene({ canvas, venue, seatCode }) {
         audience = null;
       }
       if (visible) {
-        audience = realisticKit
-          ? realisticKit.buildRealisticAudience(THREE, generated, { exclude })
+        audience = realistic
+          ? realistic.buildRealisticAudience(THREE, generated, { exclude, people })
           : sceneKit.buildAudience(THREE, generated, { exclude });
         scene.add(audience);
       }
+      renderer.shadowMap.needsUpdate = true;
       render();
     },
     resize(width, height) {
       if (!width || !height) return;
       renderer.setSize(width, height, false);
+      fx?.setSize(width, height);
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
       render();
     },
     dispose() {
+      disposed = true;
+      cancelAnimationFrame(frame);
+      clearTimeout(settle);
       if (audience) disposeObject(audience);
       // 화면마다 WebGL을 따로 쓰므로, 문맥을 놓으면 이 화면의 GPU 자원이 한 번에 풀린다.
       // 공식 3D 원본(건물 형상·재질)은 다른 화면이 같이 쓰기 때문에 직접 지우지 않는다.
+      fx?.dispose();
       renderer.dispose();
       renderer.forceContextLoss();
     },

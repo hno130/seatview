@@ -20,7 +20,7 @@ const steps = ['공연 선택', '좌석 고르기', '시야 보기', '예매 확
   gap: 8px 20px;
   list-style: none;
   margin: 0;
-  padding: 14px 40px;
+  padding: 14px max(var(--gutter), calc((100% - var(--content-width)) / 2 + var(--gutter)));
   background: var(--color-card);
   border-bottom: 1px solid var(--color-border);
   font-size: 13px;
@@ -28,7 +28,7 @@ const steps = ['공연 선택', '좌석 고르기', '시야 보기', '예매 확
   color: var(--color-text-sub);
 }
 .is-current {
-  color: var(--color-text);
+  color: var(--color-accent);
   font-weight: 700;
 }
 @media (max-width: 640px) {

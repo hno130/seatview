@@ -85,7 +85,7 @@ const isLocked = (code) => limitHit.value && checked.value.length >= MAX && !che
   border-color: var(--color-primary);
 }
 .check.is-locked {
-  color: #6b7382;
+  color: var(--color-text-sub);
   cursor: not-allowed;
 }
 .check input {

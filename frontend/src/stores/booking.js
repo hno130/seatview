@@ -18,7 +18,7 @@ export const useBookingStore = defineStore('booking', () => {
 
   /** 예매하려던 내용 (S04 → S05 → 선점). { scheduleId, performanceId, performanceTitle, venueName, startAt, party, seats: [{ seatCode, gradeName, price }] } */
   const intent = ref(saved.intent ?? null);
-  /** 선점해 둔 예매 (S06). intent의 내용 + { reservationId, seatCodes, totalPrice, heldUntil } */
+  /** 선점해 둔 예매. intent의 내용 + { reservationId, seatCodes, totalPrice, heldUntil }. S06이 좌석 화면으로 돌아갈 주소를 만들 때 쓴다 */
   const hold = ref(saved.hold ?? null);
   /** 방금 결제를 확정한 예매 (S07의 완료 안내). { reservationId, seatCodes } */
   const completed = ref(saved.completed ?? null);
@@ -42,8 +42,9 @@ export const useBookingStore = defineStore('booking', () => {
     hold.value = null;
   }
 
-  function complete() {
-    completed.value = { reservationId: hold.value.reservationId, seatCodes: hold.value.seatCodes };
+  /** 결제 확정 응답(예매)을 받아 완료 안내에 쓸 값을 남긴다 */
+  function complete(reservation) {
+    completed.value = { reservationId: reservation.reservationId, seatCodes: reservation.seats.map((s) => s.seatCode) };
     hold.value = null;
   }
 
