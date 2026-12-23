@@ -25,6 +25,7 @@ const routes = [
     props: true,
     meta: { nav: 'performances', step: 3 },
   },
+  { path: '/me', name: 'my-info', component: () => import('@/views/MyInfoView.vue'), meta: { requiresAuth: true, nav: 'me' } },
   { path: '/login', name: 'login', component: () => import('@/views/LoginView.vue'), meta: { nav: 'login' } },
   {
     path: '/reservations/:reservationId/payment',

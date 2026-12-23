@@ -24,7 +24,7 @@ function logout() {
         <RouterLink class="nav-link" :class="{ 'is-current': route.meta.nav === 'performances' }" :to="{ name: 'performances' }">공연</RouterLink>
         <RouterLink class="nav-link" :class="{ 'is-current': route.meta.nav === 'reservations' }" :to="{ name: 'reservations' }">내 예매</RouterLink>
         <template v-if="auth.isLoggedIn">
-          <span class="member">{{ auth.member?.name }} 님</span>
+          <RouterLink class="member" :class="{ 'is-current': route.meta.nav === 'me' }" :to="{ name: 'my-info' }" title="내 정보">{{ auth.member?.name }} 님</RouterLink>
           <button type="button" class="nav-button" @click="logout">로그아웃</button>
         </template>
         <RouterLink v-else class="nav-button" :class="{ 'is-current': route.meta.nav === 'login' }" :to="{ name: 'login' }">로그인</RouterLink>
@@ -118,4 +118,7 @@ function logout() {
 @media (max-width: 370px) {
   .member { display: none; }
 }
+.member { text-decoration: none; color: inherit; }
+.member:hover,
+.member.is-current { color: var(--color-accent); }
 </style>

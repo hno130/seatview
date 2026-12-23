@@ -69,19 +69,22 @@ async function setup() {
   drawing.value = true;
   try {
     const { createSeatScene } = await import('@/venue/scene3d');
-    seatScene = createSeatScene({ canvas: canvas.value, venue: props.venue, seatCode: props.seatCode });
+    const current = createSeatScene({ canvas: canvas.value, venue: props.venue, seatCode: props.seatCode });
+    seatScene = current;
     seatScene.resize(box.value.clientWidth, box.value.clientHeight);
     seatScene.setAudience(props.crowd, props.excludeCodes);
     seatScene.setLook(props.yaw, props.pitch);
     observer = new ResizeObserver(() => seatScene?.resize(box.value.clientWidth, box.value.clientHeight));
     observer.observe(box.value);
+    // 셰이더 준비와 첫 선명한 화면이 끝날 때까지 "그리는 중" 문구를 둔다
+    await current.ready;
+    if (seatScene !== current) return;
   } catch (error) {
     console.error(error);
     failed.value = true;
     teardown();
-  } finally {
-    drawing.value = false;
   }
+  drawing.value = false;
 }
 
 function teardown() {
@@ -115,6 +118,7 @@ function onPointerMove(event) {
   drag = { x: event.clientX, y: event.clientY };
 }
 function onPointerUp() {
+  if (drag) seatScene?.settleNow?.();
   drag = null;
 }
 function onKeydown(event) {

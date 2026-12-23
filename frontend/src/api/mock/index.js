@@ -229,7 +229,7 @@ function requireMemberId() {
 
 export async function login({ email, password }) {
   await delay();
-  const member = db.members.find((m) => m.email === email && m.password === password);
+  const member = db.members.find((m) => !m.withdrawn && m.email === email && m.password === password);
   if (!member) fail(401, 'LOGIN_FAILED', '이메일 또는 비밀번호 불일치');
   return { accessToken: tokenOf(member), member: toMember(member) };
 }
@@ -241,6 +241,46 @@ export async function signup({ email, name, password }) {
   db.members.push(member);
   save();
   return { accessToken: tokenOf(member), member: toMember(member) };
+}
+
+function findMe() {
+  const memberId = requireMemberId();
+  const member = db.members.find((m) => m.memberId === memberId && !m.withdrawn);
+  if (!member) {
+    notifyUnauthorized();
+    fail(401, 'UNAUTHORIZED', '로그인이 필요해요.');
+  }
+  return member;
+}
+
+export async function fetchMe() {
+  await delay();
+  return toMember(findMe());
+}
+
+export async function updateMe({ name, currentPassword, newPassword }) {
+  await delay();
+  if (name == null && newPassword == null) fail(400, 'INVALID_REQUEST', '수정할 정보를 입력해 주세요');
+  const member = findMe();
+  if (newPassword != null) {
+    if (currentPassword !== member.password) fail(401, 'LOGIN_FAILED', '현재 비밀번호가 일치하지 않아요');
+    member.password = newPassword;
+  }
+  if (name != null) member.name = name.trim();
+  save();
+  return toMember(member);
+}
+
+export async function withdrawMe(password) {
+  await delay();
+  const member = findMe();
+  if (password !== member.password) fail(401, 'LOGIN_FAILED', '현재 비밀번호가 일치하지 않아요');
+  const now = new Date();
+  const active = db.reservations.some((r) => r.memberId === member.memberId
+    && ((r.status === 'PENDING' && new Date(r.expiresAt) >= now) || (r.status === 'CONFIRMED' && new Date(r.startAt) > now)));
+  if (active) fail(409, 'ACTIVE_RESERVATION_EXISTS', '진행 중인 예매가 있어요. 예매를 취소한 뒤 탈퇴해 주세요');
+  Object.assign(member, { email: `withdrawn-${member.memberId}@deleted.invalid`, name: '탈퇴회원', password: null, withdrawn: true });
+  save();
 }
 
 // ---- 선점과 예매 ----
