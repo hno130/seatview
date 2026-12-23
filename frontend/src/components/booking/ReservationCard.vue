@@ -21,13 +21,14 @@ const seatLines = computed(() =>
 
 <template>
   <article class="ticket">
-    <div class="info">
+    <RouterLink class="info" :to="{ name: 'reservation-detail', params: { reservationId: reservation.reservationId } }">
       <span class="status" :class="{ 'status--off': state.off, 'status--wait': pending }">{{ state.label }}</span>
       <span class="title">{{ reservation.performanceTitle }}</span>
       <span class="when">{{ formatSchedule(reservation.startAt) }} · {{ reservation.venueName }}</span>
       <span v-for="line in seatLines" :key="line" class="seat">{{ line }}</span>
       <span v-if="reservation.seats.length > 1" class="seat">합계 {{ formatWon(reservation.totalPrice) }}</span>
-    </div>
+      <span class="open">예매 정보 · 좌석 시야 보기 <span aria-hidden="true">→</span></span>
+    </RouterLink>
     <div v-if="!state.off" class="actions">
       <RouterLink v-if="pending" class="pay" :to="{ name: 'payment', params: { reservationId: reservation.reservationId } }">결제하기</RouterLink>
       <button type="button" class="cancel" @click="emit('cancel', reservation)">예매 취소</button>
@@ -48,6 +49,9 @@ const seatLines = computed(() =>
   border-radius: var(--radius-card);
 }
 .info {
+  flex: 1 1 260px;
+  color: inherit;
+  text-decoration: none;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -97,4 +101,6 @@ const seatLines = computed(() =>
   background: var(--color-card);
   border: 1px solid var(--color-border-strong);
 }
+.info:hover .title { text-decoration: underline; }
+.open { margin-top: 6px; font-size: 13px; font-weight: 700; color: var(--color-accent); }
 </style>
