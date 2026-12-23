@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { cancelReservation, confirmPayment, fetchReservation, readyPayment } from '@/api/bookings';
+import { USE_MOCK } from '@/api/http';
 import { isUserCancel, mountTossWidgets, openTossWindow, tossEnabled, tossMode, tossTestMode } from '@/payment/toss';
 import { useBookingStore } from '@/stores/booking';
 import { useToastStore } from '@/stores/toast';
@@ -86,6 +87,8 @@ const orderName = computed(() => {
   return `${title} ${seatCount.value}석`.slice(0, 100);
 });
 const payLabel = computed(() => (tossEnabled ? `${formatWon(reservation.value?.totalPrice ?? 0)} 결제하기` : '결제 확정'));
+// 개발 서버에서 토스 키 없이 실제 백엔드에 붙어 있으면 결제창이 조용히 빠진다. 그 이유를 화면에 알려 준다.
+const missingTossKey = import.meta.env.DEV && !USE_MOCK && !tossEnabled;
 const payNote = computed(() => {
   if (!tossEnabled) return '시연용 서비스라 실제 결제는 하지 않아요. 결제 확정을 누르면 바로 예매가 끝나요.';
   return tossTestMode
@@ -216,6 +219,10 @@ async function pickAgain() {
         <p v-else-if="!widgetReady" class="widget-loading" aria-busy="true">결제 수단을 불러오는 중이에요.</p>
       </section>
 
+      <p v-if="missingTossKey" class="key-missing" role="alert">
+        토스 클라이언트 키가 없어서 결제창 없이 모의 결제로 진행해요.
+        <code>frontend/.env.local</code>에 <code>VITE_TOSS_CLIENT_KEY</code>를 넣고 개발 서버를 다시 켜 주세요.
+      </p>
       <p class="demo">{{ payNote }}</p>
 
       <div class="actions">
@@ -340,6 +347,16 @@ dd { font-weight: 500; }
   color: #14171f;
   text-decoration: underline;
   cursor: pointer;
+}
+.key-missing {
+  margin: 0;
+  padding: 12px 14px;
+  background: var(--color-warn-bg);
+  border: 1px solid var(--color-warn-border);
+  border-radius: var(--radius-card-sm);
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--color-warn-text);
 }
 .demo {
   margin: 0;

@@ -42,6 +42,13 @@ const routes = [
     meta: { requiresAuth: true, step: 4, hideChat: true },
   },
   {
+    path: '/reservations/:reservationId(\\d+)',
+    name: 'reservation-detail',
+    component: () => import('@/views/ReservationDetailView.vue'),
+    props: true,
+    meta: { requiresAuth: true, nav: 'reservations' },
+  },
+  {
     path: '/reservations',
     name: 'reservations',
     component: () => import('@/views/ReservationsView.vue'),
