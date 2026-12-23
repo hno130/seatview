@@ -14,7 +14,7 @@
         AND ss.status = 'HELD'
         AND ss.held_by = #{memberId}
         AND ss.held_until = #{heldUntil}
-        AND s.seat_code IN <foreach collection="seatCodes" item="code" open="(" separator="," close=")">#{code}</foreach>
+        AND ss.seat_id IN <foreach collection="seatIds" item="id" open="(" separator="," close=")">#{id}</foreach>
         ORDER BY s.seat_code
     </select>
     
@@ -24,11 +24,11 @@
     </insert>
     
     <insert id = "makeResvSeats">
-    	    INSERT INTO reservation_seat (reservation_id, schedule_seat_id, price)
-    		VALUES 
-    		<foreach collection="seats" item="seat" separator=",">
-        		(#{reservationId}, #{seat.scheduleSeatId}, #{seat.price})
-    		</foreach>
+   	    INSERT INTO reservation_seat (reservation_id, schedule_seat_id, price)
+   		VALUES 
+   		<foreach collection="seats" item="seat" separator=",">
+       		(#{reservationId}, #{seat.scheduleSeatId}, #{seat.price})
+   		</foreach>
     </insert>
     
     <select id = "findDetail" resultType = "com.ssafy.seatview.booking.dto.ReservationDetail">

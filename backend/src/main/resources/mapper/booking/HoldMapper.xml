@@ -2,6 +2,14 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.ssafy.seatview.booking.dao.HoldDao">
 	
+	<!-- 같은 회원의 선점 요청 직렬화 -->
+	<select id = "lockMember" resultType = "long">
+		SELECT member_id 
+		FROM member 
+		WHERE member_id = #{memberId} 
+		FOR UPDATE
+	</select>
+	
 	<!-- scheduleId 조회 -->
 	<select id = "findSchedule" resultType = "com.ssafy.seatview.domain.Schedule">
 		SELECT *
@@ -9,13 +17,15 @@
 		WHERE schedule_id = #{scheduleId}
 	</select>
 	
-	<!-- 좌석 조회-->
-	<select id = "findSeats" resultType = "String">
-		SELECT s.seat_code
-		FROM seat s
-		JOIN schedule_seat ss ON s.seat_id = ss.seat_id 
-		WHERE ss.schedule_id = #{scheduleId}
-		AND s.seat_code IN <foreach collection = "seatCodes" item = "code" open = "(" separator="," close=")">#{code}</foreach>
+	<!-- 이 회차에 있는 좌석의 id와 코드 조회 -->
+	<select id="findSeats" resultType="com.ssafy.seatview.booking.dto.SeatReference">
+	    SELECT ss.seat_id, s.seat_code
+	    FROM schedule sc
+	    JOIN performance p ON p.performance_id = sc.performance_id
+	    JOIN seat s        ON s.venue_id = p.venue_id
+	                       AND s.seat_code IN <foreach collection="seatCodes" item="code" open="(" separator="," close=")">#{code}</foreach>
+	    JOIN schedule_seat ss ON ss.schedule_id = sc.schedule_id AND ss.seat_id = s.seat_id
+	    WHERE sc.schedule_id = #{scheduleId}
 	</select>
 	
 	<!-- 좌석수 카운트 -->
@@ -29,14 +39,13 @@
 	
 	<!-- 선점 -->
 	<update id = "hold">
-		UPDATE schedule_seat ss 
-		JOIN seat s ON s.seat_id = ss.seat_id
-		SET ss.status = 'HELD', 
-			ss.held_by = #{memberId},
-			ss.held_until = #{heldUntil}
-		WHERE ss.schedule_id = #{scheduleId}
-		AND   (ss.status = 'AVAILABLE' OR (ss.status = 'HELD' AND ss.held_until &lt; NOW()))
-		AND	  s.seat_code IN <foreach collection = "seatCodes" item = "code" open = "(" separator="," close=")">#{code}</foreach>
+		UPDATE schedule_seat
+		SET status = 'HELD', 
+			held_by = #{memberId},
+			held_until = #{heldUntil}
+		WHERE schedule_id = #{scheduleId}
+		AND   (status = 'AVAILABLE' OR (status = 'HELD' AND held_until &lt; NOW()))
+		AND	  seat_id IN <foreach collection = "seatIds" item = "id" open = "(" separator="," close=")">#{id}</foreach>
 	</update>
 	
 	<!-- 미선점 좌석 조회 -->
@@ -44,23 +53,10 @@
 		SELECT s.seat_code
 		FROM seat s
 		JOIN schedule_seat ss ON s.seat_id = ss.seat_id
-		WHERE s.seat_code IN <foreach collection = "seatCodes" item = "code" open = "(" separator="," close=")">#{code}</foreach>
+		WHERE ss.seat_id IN <foreach collection = "seatIds" item = "id" open = "(" separator="," close=")">#{id}</foreach>
 		AND ss.schedule_id = #{scheduleId}
 		AND NOT(ss.status = 'HELD'
 				AND ss.held_by = #{memberId}
 				AND ss.held_until = #{heldUntil})
 	</select>
-
-	<!-- 좌석 선점 풀기 -->
-	<update id = "release">
-		UPDATE schedule_seat ss 
-		JOIN seat s ON ss.seat_id = s.seat_id  
-		SET ss.held_by = NULL,
-		    ss.held_until = NULL,
-		    ss.status = 'AVAILABLE'
-		WHERE s.seat_code IN <foreach collection = "seatCodes" item = "code" open = "(" separator="," close=")">#{code}</foreach>
-		AND ss.held_by = #{memberId}
-		AND ss.schedule_id = #{scheduleId}
-		AND ss.status = 'HELD'
-	</update>
 </mapper>

@@ -3,6 +3,8 @@ package com.ssafy.seatview.booking.service;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.PessimisticLockingFailureException;
@@ -14,6 +16,7 @@ import com.ssafy.seatview.booking.dao.ReservationDao;
 import com.ssafy.seatview.booking.dto.HeldSeatInfo;
 import com.ssafy.seatview.booking.dto.HoldRequest;
 import com.ssafy.seatview.booking.dto.HoldResponse;
+import com.ssafy.seatview.booking.dto.SeatReference;
 import com.ssafy.seatview.common.exception.BusinessException;
 import com.ssafy.seatview.common.exception.ErrorCode;
 import com.ssafy.seatview.domain.Reservation;
@@ -59,6 +62,8 @@ public class HoldService {
 		
 		//중복 제거
 		seatCodes = seatCodes.stream().distinct().toList();
+		//현재 회원 행을 FOR UPDATE로 잠금처리 => 같은 회원 선점 요청 직렬화
+		bDao.lockMember(memberId);
 		
 		LocalDateTime now = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS);
 		LocalDateTime heldUntil = now.plusSeconds(max_seconds);
@@ -75,10 +80,14 @@ public class HoldService {
 		}
 		
 		//예외상황 2
-		List<String> foundSeats = bDao.findSeats(scheduleId, seatCodes);
-		List<String> notExist = seatCodes.stream().filter(sc->!foundSeats.contains(sc)).toList();
+		List<SeatReference> found = bDao.findSeats(scheduleId, seatCodes);
+		Set<String> foundCodes = found.stream().map(SeatReference::getSeatCode).collect(Collectors.toSet());
+		List<String> notExist = seatCodes.stream().filter(sc -> !foundCodes.contains(sc)).toList();
 		if(!notExist.isEmpty())
 			throw new BusinessException(ErrorCode.NOT_FOUND, "존재하지 않는 좌석입니다", notExist);
+		
+		List<Long> seatIds = found.stream().map(SeatReference::getSeatId).toList();
+		
 		//예외상황 4
 		int curCount = bDao.countMyHolds(scheduleId, memberId);
 		if(curCount + seatCodes.size() > max_seats) {
@@ -88,20 +97,20 @@ public class HoldService {
 		//좌석 선점
 		int heldCnt;
 		try{
-			heldCnt = bDao.hold(scheduleId, memberId, seatCodes, heldUntil); 
+			heldCnt = bDao.hold(scheduleId, memberId, seatIds, heldUntil); 
 		}catch(PessimisticLockingFailureException e) {
-			log.warn("선점 중 잠금 충돌: scheduleId={}, codes={}", scheduleId, seatCodes);
+			log.warn("선점 중 잠금 충돌: scheduleId={}, codes={}", scheduleId, seatIds);
 		    throw new BusinessException(ErrorCode.SEAT_UNAVAILABLE);
 		}
 		
 		//예외상황 5
 		if(heldCnt != seatCodes.size()) {
-			List<String> unheldSeats = bDao.findUnheld(scheduleId, memberId, seatCodes, heldUntil);
+			List<String> unheldSeats = bDao.findUnheld(scheduleId, memberId, seatIds, heldUntil);
 			throw new BusinessException(ErrorCode.SEAT_UNAVAILABLE, unheldSeats);
 		}
 		
 		//예매(=reservation) 생성
-		List<HeldSeatInfo> seats = rDao.findHeldSeats(scheduleId, memberId, seatCodes, heldUntil);
+		List<HeldSeatInfo> seats = rDao.findHeldSeats(scheduleId, memberId, seatIds, heldUntil);
 	    int totalPrice = seats.stream().mapToInt(HeldSeatInfo::getPrice).sum();
 		
 	    Reservation reservation = new Reservation();

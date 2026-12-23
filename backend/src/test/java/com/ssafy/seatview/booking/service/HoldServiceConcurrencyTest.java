@@ -18,6 +18,7 @@ import java.util.function.IntFunction;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -224,11 +225,70 @@ class HoldServiceConcurrencyTest {
     }
 
     // ==================================================================
+    // C. 같은 회원의 동시 선점 (회원 단위 4석 제한)
+    //    잠금 없이 보유 수를 먼저 세면 두 요청이 모두 0석으로 읽고 둘 다 잡을 수 있다.
+    //    타이밍에 따라 재현이 갈리므로 여러 번 반복한다.
+    // ==================================================================
+
+    @RepeatedTest(5)
+    @DisplayName("같은 회원이 서로 다른 4석 요청 2개를 동시에 보내면 1개만 성공하고 최종 4석이다")
+    void sameMemberTwoRequestsOfFour() throws Exception {
+        List<String> seats = availableSeats(8);
+        Long member = memberIds.get(0);
+
+        Result r = runAtOnce(2, i -> member,
+                i -> i == 0 ? List.copyOf(seats.subList(0, 4)) : List.copyOf(seats.subList(4, 8)));
+
+        assertThat(r.unexpected).as("예상 못 한 예외").isEmpty();
+        assertThat(r.success.get()).as("성공 수").isEqualTo(1);
+        assertThat(r.limitExceeded.get()).as("HOLD_LIMIT_EXCEEDED 수").isEqualTo(1);
+        assertThat(countHeldBy(member)).as("최종 선점 좌석 수").isEqualTo(4);
+        assertThat(countReservationsOf(member)).as("만들어진 예매 수").isEqualTo(1);
+    }
+
+    @RepeatedTest(5)
+    @DisplayName("같은 회원이 3석을 가진 상태에서 1석 요청 2개를 동시에 보내면 1개만 성공하고 최종 4석이다")
+    void sameMemberAddOneTwiceWithThree() throws Exception {
+        List<String> seats = availableSeats(5);
+        Long member = memberIds.get(0);
+        holdService.hold(scheduleId, member, List.copyOf(seats.subList(0, 3))); // 먼저 3석
+
+        Result r = runAtOnce(2, i -> member, i -> List.of(seats.get(3 + i)));
+
+        assertThat(r.unexpected).as("예상 못 한 예외").isEmpty();
+        assertThat(r.success.get()).as("성공 수").isEqualTo(1);
+        assertThat(r.limitExceeded.get()).as("HOLD_LIMIT_EXCEEDED 수").isEqualTo(1);
+        assertThat(countHeldBy(member)).as("최종 선점 좌석 수").isEqualTo(4);
+        assertThat(countReservationsOf(member)).as("만들어진 예매 수 (3석 1건 + 1석 1건)").isEqualTo(2);
+    }
+
+    @RepeatedTest(5)
+    @DisplayName("같은 회원이 1석 요청 6개를 동시에 보내면 4개만 성공하고 최종 4석이다")
+    void sameMemberSixSingleRequests() throws Exception {
+        List<String> seats = availableSeats(6);
+        Long member = memberIds.get(0);
+
+        Result r = runAtOnce(6, i -> member, i -> List.of(seats.get(i)));
+
+        assertThat(r.unexpected).as("예상 못 한 예외").isEmpty();
+        assertThat(r.success.get()).as("성공 수").isEqualTo(4);
+        assertThat(r.limitExceeded.get()).as("HOLD_LIMIT_EXCEEDED 수").isEqualTo(2);
+        assertThat(countHeldBy(member)).as("최종 선점 좌석 수").isEqualTo(4);
+        assertThat(countReservationsOf(member)).as("만들어진 예매 수").isEqualTo(4);
+    }
+
+    // ==================================================================
     // 도우미
     // ==================================================================
 
-    /** 요청을 스레드마다 하나씩 만들어 동시에 출발시키고 결과를 센다 */
+    /** 요청을 스레드마다 하나씩 만들어 동시에 출발시키고 결과를 센다 (스레드마다 다른 회원) */
     private Result runAtOnce(int threads, IntFunction<List<String>> seatsFor) throws InterruptedException {
+        return runAtOnce(threads, memberIds::get, seatsFor);
+    }
+
+    /** memberFor로 요청마다 회원을 고른다. 같은 회원을 여러 스레드에 줄 수 있다 */
+    private Result runAtOnce(int threads, IntFunction<Long> memberFor, IntFunction<List<String>> seatsFor)
+            throws InterruptedException {
         ExecutorService pool = Executors.newFixedThreadPool(threads);
         CountDownLatch ready = new CountDownLatch(threads);
         CountDownLatch start = new CountDownLatch(1);
@@ -236,7 +296,7 @@ class HoldServiceConcurrencyTest {
         Result result = new Result();
 
         for (int i = 0; i < threads; i++) {
-            Long memberId = memberIds.get(i);
+            Long memberId = memberFor.apply(i);
             List<String> seats = seatsFor.apply(i);
             pool.submit(() -> {
                 ready.countDown();
@@ -247,6 +307,8 @@ class HoldServiceConcurrencyTest {
                 } catch (BusinessException e) {
                     if (e.getErrorCode() == ErrorCode.SEAT_UNAVAILABLE) {
                         result.unavailable.incrementAndGet();
+                    } else if (e.getErrorCode() == ErrorCode.HOLD_LIMIT_EXCEEDED) {
+                        result.limitExceeded.incrementAndGet();
                     } else {
                         result.unexpected.add(e);
                     }
@@ -282,6 +344,13 @@ class HoldServiceConcurrencyTest {
         return jdbc.queryForObject("""
                 SELECT ss.status FROM schedule_seat ss JOIN seat s ON s.seat_id = ss.seat_id
                  WHERE ss.schedule_id = ? AND s.seat_code = ?""", String.class, scheduleId, seatCode);
+    }
+
+    /** 이 회차에서 회원이 잡고 있는(HELD) 좌석 수 */
+    private int countHeldBy(Long memberId) {
+        return jdbc.queryForObject("""
+                SELECT COUNT(*) FROM schedule_seat
+                 WHERE schedule_id = ? AND held_by = ? AND status = 'HELD'""", Integer.class, scheduleId, memberId);
     }
 
     private int countReservationsOf(Long memberId) {
@@ -320,6 +389,7 @@ class HoldServiceConcurrencyTest {
     static class Result {
         final AtomicInteger success = new AtomicInteger();
         final AtomicInteger unavailable = new AtomicInteger();
+        final AtomicInteger limitExceeded = new AtomicInteger();
         final List<Throwable> unexpected = Collections.synchronizedList(new ArrayList<>());
     }
 }

@@ -16,7 +16,7 @@ public interface ReservationDao {
 
     List<HeldSeatInfo> findHeldSeats(@Param("scheduleId") Long scheduleId,
                                      @Param("memberId") Long memberId,
-                                     @Param("seatCodes") List<String> seatCodes,
+                                     @Param("seatIds") List<Long> seatIds,
                                      @Param("heldUntil") LocalDateTime heldUntil);
     
     int makeReservation(Reservation reservation);
