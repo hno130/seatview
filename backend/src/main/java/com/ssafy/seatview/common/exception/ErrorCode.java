@@ -17,6 +17,7 @@ public enum ErrorCode {
     NOT_FOUND(HttpStatus.NOT_FOUND, "요청한 정보 없음"),
     METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "지원하지 않는 요청 방식"),
     DUPLICATE_EMAIL(HttpStatus.CONFLICT, "이메일 중복"),
+    ACTIVE_RESERVATION_EXISTS(HttpStatus.CONFLICT, "진행 중인 예매가 있어요. 예매를 취소한 뒤 탈퇴해 주세요"),
     SEAT_UNAVAILABLE(HttpStatus.CONFLICT, "이미 선점된 좌석"),
     HOLD_EXPIRED(HttpStatus.CONFLICT, "선점 시간 만료"),
     HOLD_LIMIT_EXCEEDED(HttpStatus.CONFLICT, "선점 가능 좌석 수 초과"),

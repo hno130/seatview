@@ -24,17 +24,19 @@ public class AuthController {
 	
 	private final AuthService aService;
 	
+	@PostMapping("/signup")
+	public ResponseEntity<?> signup(@Valid @RequestBody SignupRequest signupRequest){
+		LoginResponse resp = aService.signup(signupRequest);
+		return ResponseEntity.ok(resp);
+	}
+	
 	@PostMapping("/login")
 	public ResponseEntity<?> login(@Valid @RequestBody LoginRequest loginRequest){
 		LoginResponse resp = aService.login(loginRequest);
 		return ResponseEntity.ok(resp);
 	}
 	
-	@PostMapping("/signup")
-	public ResponseEntity<?> signup(@Valid @RequestBody SignupRequest signupRequest){
-		LoginResponse resp = aService.signup(signupRequest);
-		return ResponseEntity.ok(resp);
-	}
+
 	
 }
 

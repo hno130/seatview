@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ssafy.seatview.auth.dao.MemberDao">
+  <!-- 탈퇴한 회원은 password_hash가 'WITHDRAWN'이다 (BCrypt 해시와 겹칠 수 없는 값) -->
+  <select id="findById" resultType="com.ssafy.seatview.domain.Member">
+    SELECT member_id, email, password_hash, name, created_at
+      FROM member
+     WHERE member_id = #{memberId}
+       AND password_hash != 'WITHDRAWN'
+  </select>
+  
+  <select id="findByIdForUpdate" resultType="com.ssafy.seatview.domain.Member">
+    SELECT member_id, email, password_hash, name, created_at
+      FROM member
+     WHERE member_id = #{memberId}
+       AND password_hash != 'WITHDRAWN'
+       FOR UPDATE
+  </select>
+  
+  <update id="update">
+    UPDATE member
+       SET name = #{name},
+           password_hash = #{passwordHash}
+     WHERE member_id = #{memberId}
+  </update>
+  
+  <!-- 결제 승인이 진행 중인 예매는 끝날 때까지 기다렸다가 확정된 상태로 센다 (FOR SHARE) -->
+  <select id="countActiveReservations" resultType="int">
+    SELECT COUNT(*)
+      FROM reservation r
+      JOIN schedule sc ON sc.schedule_id = r.schedule_id
+     WHERE r.member_id = #{memberId}
+       AND ((r.status = 'PENDING' AND r.expires_at &gt;= NOW())
+            OR (r.status = 'CONFIRMED' AND sc.start_at &gt; NOW()))
+       FOR SHARE OF r
+  </select>
+  
+  <!-- 이메일은 UNIQUE라서 회원 번호를 넣은 값으로 바꾼다. 원래 이메일로 다시 가입할 수 있다 -->
+  <update id="withdraw">
+    UPDATE member
+       SET email = CONCAT('withdrawn-', member_id, '@deleted.invalid'),
+           name = '탈퇴회원',
+           password_hash = 'WITHDRAWN'
+     WHERE member_id = #{memberId}
+  </update>
+</mapper>
